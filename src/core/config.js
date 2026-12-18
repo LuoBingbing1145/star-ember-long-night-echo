@@ -54,6 +54,6 @@ export const RESPAWN = Object.freeze({
   fadeIn: 0.42,
 });
 
-export const SAVE_KEY = 'star-ember-save-v1';
-export const SAVE_VERSION = 1;
-export const VERSION = '0.1.0';
+export const SAVE_KEY = 'star-ember-save-v2';
+export const SAVE_VERSION = 2;
+export const VERSION = '0.2.0';

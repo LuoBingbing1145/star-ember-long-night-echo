@@ -48,6 +48,7 @@ function boot() {
       getWorldInfo: () => game.getWorldInfo(),
       teleport: (x, y, z, options) => game.teleport(x, y, z, options),
       setCameraAngles: (yaw, pitch) => game.setCameraAngles(yaw, pitch),
+      debugInteract: (type, id) => game.debugInteract(type, id),
       startNew: () => game.startNew(),
       continueGame: () => game.continueGame(),
       pause: (reason) => game.pause(reason),

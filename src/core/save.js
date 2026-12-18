@@ -1,9 +1,10 @@
 import { SAVE_KEY, SAVE_VERSION } from './config.js';
 
 /**
- * 最小可用的 localStorage 存档（M1）：只记录最近光站、已访问光站与白盒路线完成标记。
- * 文档 6.3 中的设置、章节进度与终局快照在后续里程碑扩展；这里先把容错与版本化做对。
- * 任何读写失败都不会抛到游戏主流程。
+ * M2 章节检查点存档（版本 2，键 star-ember-save-v2）。
+ * 仅记录最近光站、已访问光站、白盒/第一章完成标记与已点亮灯塔；不保存半完成的谜题状态。
+ * 谜题按检查点确定性恢复：初火台回到三铃未鸣，风车台保证三铃已鸣但风车/雾障重置，
+ * 灯塔点亮后的完成态则整体恢复为灯火已亮。任何读写失败都不会抛到游戏主流程。
  */
 export class SaveStore {
   constructor(storage = null, key = SAVE_KEY) {
@@ -69,27 +70,46 @@ export function validateSave(data) {
   if (typeof data.checkpointId !== 'string' || data.checkpointId.length === 0) return false;
   if (!Array.isArray(data.visited) || data.visited.some((id) => typeof id !== 'string')) return false;
   if (typeof data.completed !== 'boolean') return false;
+  if (typeof data.lighthouseLit !== 'boolean') return false;
+  if (data.chapterId != null && (typeof data.chapterId !== 'string' || data.chapterId.length === 0)) return false;
   return true;
 }
 
 export function normalizeSave(data) {
+  const lit = Boolean(data.completed || data.lighthouseLit);
   const visited = [...new Set(data.visited)];
   if (!visited.includes(data.checkpointId)) visited.unshift(data.checkpointId);
-  return {
+  const out = {
     version: SAVE_VERSION,
     checkpointId: data.checkpointId,
     visited,
-    completed: Boolean(data.completed),
+    completed: lit,
+    lighthouseLit: lit,
     savedAt: Number.isFinite(data.savedAt) ? data.savedAt : Date.now(),
   };
+  if (data.chapterId) out.chapterId = data.chapterId;
+  return out;
 }
 
-/** 存档引用的光站必须存在于当前关卡；否则视为无效存档。 */
+/**
+ * 存档引用的光站必须存在于当前关卡；第一章存档还必须满足检查点不变量：
+ * - 灯塔点亮 = completed = lighthouseLit，且检查点必为望海台；
+ * - 未点亮时不能在望海台检查点（该检查点只随通关解锁）。
+ */
 export function sanitizeLoadedSave(data, course) {
   if (!data) return null;
+  if (data.chapterId && data.chapterId !== course.id) return null;
   const ids = new Set(course.stations.map((s) => s.id));
   if (!ids.has(data.checkpointId)) return null;
+  const lit = Boolean(data.completed || data.lighthouseLit);
+  const finishId = course.finishStationId;
+  let checkpointId = data.checkpointId;
+  if (lit) checkpointId = finishId;
+  else if (checkpointId === finishId) return null;
   const visited = [...new Set(data.visited.filter((id) => ids.has(id)))];
-  if (!visited.includes(data.checkpointId)) visited.push(data.checkpointId);
-  return { ...data, visited };
+  if (!visited.includes(checkpointId)) visited.push(checkpointId);
+  if (!visited.includes('dawn') && checkpointId === 'dawn') visited.unshift('dawn');
+  const out = { ...data, checkpointId, visited, completed: lit, lighthouseLit: lit };
+  if (lit && !out.visited.includes(finishId)) out.visited.push(finishId);
+  return out;
 }

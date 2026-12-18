@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#081120" />
-  <meta name="description" content="《星烬：长夜回响》M1 核心手感白盒：在深靛暮色与浮空遗迹之间，体验行走、跳跃与滑翔。" />
-  <title>《星烬：长夜回响》｜M1 核心手感白盒</title>
+  <meta name="description" content="《星烬：长夜回响》M2 第一章「眠风原」垂直切片（v0.2.0）：在暮色草原与浮空遗迹之间，随风而行，循三声风铃，点亮长夜尽头的灯塔。" />
+  <title>《星烬：长夜回响》｜M2 第一章「眠风原」垂直切片</title>
 </head>
 <body>
   <div id="app">
-    <canvas id="scene-canvas" tabindex="-1" aria-label="浮空遗迹实时三维场景"></canvas>
+    <canvas id="scene-canvas" tabindex="-1" aria-label="眠风原浮空遗迹实时三维场景"></canvas>
 
     <!-- ───────────── 游戏内 HUD ───────────── -->
     <div id="hud" class="hud" hidden>
@@ -50,15 +50,33 @@
           <span id="hud-feather-count" class="hud__count" aria-hidden="true">3 / 3</span>
         </div>
         <p id="hud-station" class="hud__station">最近光站 · 初火台</p>
+
+        <!-- 风铃进度：未解读时只示“叶序未解”，解读后按叶序排开三枚风铃标记 -->
+        <aside id="hud-puzzle" class="hud__puzzle puzzle" role="group" aria-label="风铃进度：叶序未解，已鸣 0 / 3" data-state="unread">
+          <div class="puzzle__head">
+            <svg class="puzzle__emblem" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9.4" fill="none" stroke="currentColor" stroke-opacity=".26" stroke-width=".8"/>
+              <path d="M12 6.6c2.5 3 2.5 5.8 0 9.2-2.5-3.4-2.5-6.2 0-9.2Z" fill="currentColor" fill-opacity=".85"/>
+              <path d="M12 8.2v9.4M12 17.6v2.2" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+              <path d="M6.9 10.7c1 2.1 2.5 3 4.7 3M17.1 13.3c-1 2.1-2.5 3-4.7 3" fill="none" stroke="currentColor" stroke-opacity=".58" stroke-width=".9" stroke-linecap="round"/>
+            </svg>
+            <span class="puzzle__title">风铃进度</span>
+            <span id="hud-puzzle-count" class="puzzle__count" aria-hidden="true">0 / 3</span>
+          </div>
+          <p id="hud-puzzle-state" class="puzzle__state">叶序未解</p>
+          <ol id="hud-puzzle-order" class="puzzle__order" aria-label="风铃共鸣顺序" hidden></ol>
+          <span id="hud-puzzle-live" class="sr-only" role="status" aria-live="polite"></span>
+        </aside>
       </header>
 
       <div class="hud__objective">
-        <p id="hud-goal" class="hud__goal">在白盒遗迹上，找回行走、跳跃与滑翔的节奏</p>
+        <p id="hud-goal" class="hud__goal">唤醒三座风铃，点亮眠风原尽头的灯塔</p>
       </div>
 
       <ul class="hud__keys" aria-label="操作提示">
         <li><kbd>WASD</kbd><span>移动</span></li>
         <li><kbd>鼠标</kbd><span>环视</span></li>
+        <li><kbd>E</kbd><span>共鸣 / 互动</span></li>
         <li><kbd>空格</kbd><span>跳跃 / 按住滑翔</span></li>
         <li><kbd>R</kbd><span>回站</span></li>
         <li><kbd>Esc</kbd><span>暂停</span></li>
@@ -73,9 +91,65 @@
         <span>点击画面锁定鼠标 · 也可按住右键拖动环视</span>
       </div>
 
-      <div id="toast" class="toast" role="status" aria-live="polite" data-tone="default">
-        <span class="toast__glyph" aria-hidden="true"></span>
-        <span class="toast__text"></span>
+      <!-- 章节标题卡：非阻塞、不获焦、不拦截操作；仅作短暂的过场点题 -->
+      <div id="chapter-card" class="chapter-card" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
+        <svg class="chapter-card__wind chapter-card__wind--left" viewBox="0 0 150 112" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-linecap="round">
+            <path d="M6 86c25-10 43 5 72-13 24-15 37-35 64-41" stroke-width=".9" opacity=".7"/>
+            <path d="M28 99c22-8 39-2 61-16 19-13 31-27 50-33" stroke-width=".75" opacity=".36"/>
+            <path d="M80 40c9-9 20-13 31-13-2 11-12 21-25 23" stroke-width=".9" opacity=".75"/>
+            <path d="M80 40c11-1 19 3 27 9" stroke-width=".7" opacity=".45"/>
+            <path d="M51 67c8-5 17-6 26-3-5 8-15 11-26 3Z" stroke-width=".85" opacity=".58"/>
+            <path d="M51 67c8 0 15 2 21 5" stroke-width=".65" opacity=".38"/>
+            <path d="M119 27c1-6 4-10 10-13 2 7-1 12-10 13Z" stroke-width=".8" opacity=".45"/>
+          </g>
+          <circle cx="105" cy="80" r="1.4" fill="currentColor" opacity=".55"/>
+          <circle cx="35" cy="55" r="1" fill="currentColor" opacity=".45"/>
+        </svg>
+        <svg class="chapter-card__wind chapter-card__wind--right" viewBox="0 0 150 112" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-linecap="round">
+            <path d="M144 84c-24-10-41 4-68-13-24-15-37-34-64-41" stroke-width=".9" opacity=".68"/>
+            <path d="M121 100c-21-7-37-2-58-16-18-13-30-28-48-35" stroke-width=".75" opacity=".34"/>
+            <path d="M70 43c-9-9-20-13-31-13 2 11 12 20 25 23" stroke-width=".9" opacity=".7"/>
+            <path d="M70 43c-10-1-18 3-26 9" stroke-width=".7" opacity=".42"/>
+            <path d="M99 69c-8-5-17-6-26-3 5 8 15 11 26 3Z" stroke-width=".85" opacity=".54"/>
+            <path d="M99 69c-8 0-15 2-21 5" stroke-width=".65" opacity=".36"/>
+          </g>
+          <circle cx="47" cy="80" r="1.3" fill="currentColor" opacity=".5"/>
+        </svg>
+        <div class="chapter-card__panel">
+          <p class="chapter-card__eyebrow"><span class="chapter-card__star" aria-hidden="true"></span><span id="chapter-card-eyebrow">第一章</span><span class="chapter-card__star" aria-hidden="true"></span></p>
+          <h2 id="chapter-card-title" class="chapter-card__title">眠风原</h2>
+          <svg class="chapter-card__flourish" viewBox="0 0 240 18" aria-hidden="true" focusable="false">
+            <path d="M4 9h92M144 9h92" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" opacity=".58"/>
+            <path d="M118 9c3-6 10-8 17-6-3 7-10 9-17 6ZM122 9c3-6 10-8 17-6-3 7-10 9-17 6Z" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round"/>
+            <path d="M126 9l7-4" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" opacity=".6"/>
+            <circle cx="104" cy="9" r="1.5" fill="currentColor" opacity=".7"/>
+            <circle cx="136" cy="9" r="1.5" fill="currentColor" opacity=".7"/>
+          </svg>
+          <p id="chapter-card-subtitle" class="chapter-card__subtitle">风从长夜来，灯向旧梦明。</p>
+        </div>
+      </div>
+
+      <!-- 底部中央提示栈：toast / 字幕 / 互动提示按出现情况堆叠，彼此不遮挡 -->
+      <div id="hud-cues" class="hud__cues">
+        <div id="toast" class="toast" role="status" aria-live="polite" data-tone="default">
+          <span class="toast__glyph" aria-hidden="true"></span>
+          <span class="toast__text"></span>
+        </div>
+
+        <div id="hud-subtitle" class="subtitle" role="status" aria-live="polite" aria-atomic="true">
+          <p class="subtitle__speaker"><span class="subtitle__mark" aria-hidden="true"></span><span id="hud-subtitle-speaker" class="subtitle__speaker-name"></span></p>
+          <p id="hud-subtitle-text" class="subtitle__text"></p>
+        </div>
+
+        <div id="hud-prompt" class="prompt" role="status" aria-live="polite" hidden>
+          <kbd id="hud-prompt-key" class="prompt__key">E</kbd>
+          <span class="prompt__copy">
+            <span id="hud-prompt-label" class="prompt__label"></span>
+            <span id="hud-prompt-hint" class="prompt__hint" hidden></span>
+          </span>
+        </div>
       </div>
     </div>
 
@@ -88,11 +162,26 @@
 
       <div class="menu__main">
         <header class="menu__header">
+          <svg class="menu__ornament" viewBox="0 0 260 140" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-linecap="round">
+              <path d="M10 108c50-15 79 6 122-22s61-65 118-68" stroke-width=".9" opacity=".5"/>
+              <path d="M44 126c46-7 78-4 114-28s57-49 92-55" stroke-width=".7" opacity=".28"/>
+              <path d="M188 44c-18 4-33 15-44 34 22 1 38-9 44-34Z" stroke-width=".9" opacity=".62"/>
+              <path d="M188 44c-12 10-24 21-36 33" stroke-width=".7" opacity=".42"/>
+              <path d="M126 76c-10-9-23-12-39-9 7 15 21 22 39 9Z" stroke-width=".85" opacity=".5"/>
+              <path d="M126 76c-13-1-24 0-34 3" stroke-width=".65" opacity=".38"/>
+              <path d="M117 58c3-10 10-18 22-23 3 14-4 23-22 23Z" stroke-width=".8" opacity=".38"/>
+              <path d="M70 93c3-7 9-11 17-12-1 9-7 14-17 12Z" stroke-width=".75" opacity=".3"/>
+            </g>
+            <circle cx="228" cy="38" r="2" fill="currentColor" opacity=".55"/>
+            <circle cx="79" cy="88" r="1.3" fill="currentColor" opacity=".45"/>
+          </svg>
+
           <p class="menu__eyebrow">
             <span class="star-mark" aria-hidden="true"></span>
             <span>微光纪行</span>
             <span class="menu__eyebrow-rule" aria-hidden="true"></span>
-            <span class="menu__eyebrow-latin" lang="en">LONG NIGHT ECHO · 00</span>
+            <span class="menu__eyebrow-latin" lang="en">M2 · CHAPTER I</span>
           </p>
 
           <h1 id="game-title" class="game-title" aria-label="《星烬：长夜回响》">
@@ -104,8 +193,8 @@
             </span>
           </h1>
 
-          <p class="edition">第一版 · M1 核心手感白盒</p>
-          <p class="tagline">在浮空遗迹上，学会像一缕风那样行走、跃起、滑翔。</p>
+          <p class="edition"><span class="edition__badge">M2</span><span>第一章「眠风原」· 垂直切片</span></p>
+          <p class="tagline">在眠风原上，循三声风铃走过暮色，点亮长夜尽头的灯塔。</p>
         </header>
 
         <div class="menu__actions">
@@ -130,6 +219,19 @@
             </svg>
           </button>
 
+          <button id="btn-menu-settings" class="btn btn--ghost btn--utility" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M4 5.6h12M4 10h12M4 14.4h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <circle cx="7.4" cy="5.6" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+              <circle cx="12.6" cy="10" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+              <circle cx="8.6" cy="14.4" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+            </svg>
+            <span class="btn__label">设置</span>
+            <svg class="btn__arrow" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
+              <path d="M1 6h20.4M16.6 1.2 21.4 6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
           <p id="menu-save-hint" class="menu__hint">尚无旅程记录 · 从初火台启程</p>
         </div>
       </div>
@@ -137,7 +239,7 @@
       <aside class="menu__guide" aria-labelledby="guide-title">
         <div class="guide__head">
           <h2 id="guide-title" class="guide__title">行路须知</h2>
-          <span class="guide__index" lang="en">GUIDE · 01</span>
+          <span class="guide__index" lang="en">GUIDE · I</span>
         </div>
         <ul class="guide__list">
           <li>
@@ -147,6 +249,10 @@
           <li>
             <span class="guide__keys"><kbd>鼠标</kbd></span>
             <span class="guide__desc">环视</span>
+          </li>
+          <li>
+            <span class="guide__keys guide__keys--accent"><kbd>E</kbd></span>
+            <span class="guide__desc">共鸣 / 互动</span>
           </li>
           <li>
             <span class="guide__keys"><kbd>空格</kbd></span>
@@ -165,7 +271,7 @@
 
       <footer class="menu__footer">
         <span class="menu__footer-line" aria-hidden="true"></span>
-        <span>M1 · 核心手感白盒 · v0.1.0</span>
+        <span>M2 · 第一章「眠风原」· 垂直切片 · v0.2.0</span>
       </footer>
     </section>
 
@@ -200,8 +306,169 @@
             </svg>
             <span class="btn__label">回到最近光站</span>
           </button>
+          <button id="btn-pause-settings" class="btn btn--ghost" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M4 5.6h12M4 10h12M4 14.4h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <circle cx="7.4" cy="5.6" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+              <circle cx="12.6" cy="10" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+              <circle cx="8.6" cy="14.4" r="1.9" fill="#0a1629" stroke="currentColor" stroke-width="1.15"/>
+            </svg>
+            <span class="btn__label">设置</span>
+          </button>
+          <button id="btn-pause-menu" class="btn btn--ghost" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M3 9.3 10 3.4l7 5.9M5.2 8.4v8.1h9.6V8.4M8.3 16.5v-4.6h3.4v4.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn__label">返回主菜单</span>
+          </button>
         </div>
         <p class="pause__tips"><kbd>Esc</kbd> 或点击继续恢复；<kbd>R</kbd> 可在游玩中直接回站</p>
+      </div>
+    </section>
+
+    <!-- ───────────── 设置（由主菜单或暂停界面打开） ───────────── -->
+    <section id="screen-settings" class="screen screen--settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-describedby="settings-lead" hidden>
+      <div class="settings-panel">
+        <header class="settings__head">
+          <p class="eyebrow eyebrow--center settings__eyebrow">SETTINGS · 调律</p>
+          <h2 id="settings-title" class="settings__title">设置</h2>
+          <p id="settings-lead" class="settings__lead">让风声与脚步，合你此刻的心意。</p>
+        </header>
+
+        <form id="settings-form" class="settings__form" novalidate>
+          <div class="settings__row">
+            <div class="settings__label-row">
+              <label for="settings-music" class="settings__label">音乐音量</label>
+              <output id="settings-music-value" class="settings__value" for="settings-music">70%</output>
+            </div>
+            <input id="settings-music" class="range" type="range" min="0" max="1" step="0.01" value="0.7" />
+          </div>
+
+          <div class="settings__row">
+            <div class="settings__label-row">
+              <label for="settings-sfx" class="settings__label">音效音量</label>
+              <output id="settings-sfx-value" class="settings__value" for="settings-sfx">80%</output>
+            </div>
+            <input id="settings-sfx" class="range" type="range" min="0" max="1" step="0.01" value="0.8" />
+          </div>
+
+          <div class="settings__row settings__row--switch">
+            <div class="settings__copy">
+              <label for="settings-muted" class="settings__label">静音</label>
+              <p id="settings-muted-help" class="settings__help">暂时收起所有声音，旅程仍会继续。</p>
+            </div>
+            <span class="switch">
+              <input id="settings-muted" class="switch__input" type="checkbox" role="switch" aria-describedby="settings-muted-help" />
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span id="settings-muted-state" class="switch__state" aria-hidden="true">未静音</span>
+            </span>
+          </div>
+
+          <div class="settings__row">
+            <div class="settings__label-row">
+              <label for="settings-sensitivity" class="settings__label">鼠标灵敏度</label>
+              <output id="settings-sensitivity-value" class="settings__value" for="settings-sensitivity">1.00×</output>
+            </div>
+            <input id="settings-sensitivity" class="range" type="range" min="0.5" max="1.8" step="0.01" value="1" />
+          </div>
+
+          <fieldset class="settings__row settings__row--quality">
+            <legend id="settings-quality-label" class="settings__label">画质</legend>
+            <div class="quality">
+              <label class="quality__option">
+                <input class="quality__input" type="radio" name="settings-quality" value="high" checked />
+                <span class="quality__card"><span class="quality__name">高</span><span class="quality__desc">细腻光影</span><span class="quality__dot" aria-hidden="true"></span></span>
+              </label>
+              <label class="quality__option">
+                <input class="quality__input" type="radio" name="settings-quality" value="medium" />
+                <span class="quality__card"><span class="quality__name">中</span><span class="quality__desc">均衡顺滑</span><span class="quality__dot" aria-hidden="true"></span></span>
+              </label>
+              <label class="quality__option">
+                <input class="quality__input" type="radio" name="settings-quality" value="low" />
+                <span class="quality__card"><span class="quality__name">低</span><span class="quality__desc">轻盈流畅</span><span class="quality__dot" aria-hidden="true"></span></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="settings__actions">
+            <button id="btn-settings-back" class="btn btn--ghost" type="button">
+              <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <path d="M9.2 4.6 3.8 10l5.4 5.4M4.2 10h12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="btn__label">返回</span>
+            </button>
+          </div>
+        </form>
+
+        <p class="settings__tips"><kbd>Esc</kbd><span id="settings-return-hint">返回主菜单</span><span class="settings__tips-dot" aria-hidden="true"></span><span>修改即时生效</span></p>
+      </div>
+    </section>
+
+    <!-- ───────────── 第一章完成：灯塔初明 ───────────── -->
+    <section id="screen-complete" class="screen screen--complete" role="dialog" aria-modal="true" aria-labelledby="complete-title" aria-describedby="complete-chapter complete-line" hidden>
+      <div class="complete-panel">
+        <div class="complete__crest" aria-hidden="true">
+          <svg viewBox="0 0 140 124" focusable="false">
+            <defs>
+              <radialGradient id="complete-halo" cx="50%" cy="44%" r="54%">
+                <stop offset="0" stop-color="#ffd492" stop-opacity=".34"/>
+                <stop offset="46%" stop-color="#ffbf78" stop-opacity=".1"/>
+                <stop offset="100%" stop-color="#ffbf78" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="complete-light" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fffaf0"/>
+                <stop offset="46%" stop-color="#ffd595"/>
+                <stop offset="100%" stop-color="#f0a35b"/>
+              </linearGradient>
+              <linearGradient id="complete-tower" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#2a426c"/>
+                <stop offset="1" stop-color="#0a1730"/>
+              </linearGradient>
+            </defs>
+            <circle cx="70" cy="62" r="58" fill="url(#complete-halo)"/>
+            <circle cx="70" cy="62" r="48" fill="none" stroke="#ffc77a" stroke-opacity=".24" stroke-width=".8"/>
+            <circle cx="70" cy="62" r="41" fill="none" stroke="#d7e1f7" stroke-opacity=".2" stroke-width=".8" stroke-dasharray="1.5 7" stroke-linecap="round"/>
+            <g fill="none" stroke="#ffd595" stroke-linecap="round">
+              <path d="M46 51 17 31M49 48 33 22M94 51l29-20M91 48l16-26" stroke-opacity=".3" stroke-width=".9"/>
+              <path d="M70 8v10M43 16l4.5 6M97 16l-4.5 6M18 72h10M112 72h10" stroke-opacity=".48" stroke-width=".9"/>
+            </g>
+            <path d="M9 92c17-7 30-4 43-9M103 83c10 1 18 4 27 10M15 103c18-4 30-3 41 1M100 105c10-3 20-3 28-1" fill="none" stroke="#a9bbdb" stroke-opacity=".34" stroke-width=".8" stroke-linecap="round"/>
+            <path d="M62 50h16l7 53H55l7-53Z" fill="url(#complete-tower)" stroke="#ffe1ad" stroke-opacity=".68" stroke-width="1"/>
+            <path d="M59.5 65h21M57.4 80h25.2M59.8 54h20.4" fill="none" stroke="#ffd595" stroke-opacity=".36" stroke-width=".8"/>
+            <path d="M65.5 91a4.5 4.5 0 0 1 9 0v12h-9V91Z" fill="#071225" stroke="#ffc77a" stroke-opacity=".55" stroke-width=".8"/>
+            <rect x="60" y="39" width="20" height="11.5" rx="2" fill="#0b1830" stroke="#ffe1ad" stroke-opacity=".8" stroke-width="1"/>
+            <path d="M57.8 39h24.4l-4.3-7.2H62.1L57.8 39ZM63 31.8 70 19l7 12.8" fill="none" stroke="#ffe1ad" stroke-opacity=".72" stroke-width="1" stroke-linejoin="round"/>
+            <circle cx="70" cy="45" r="3.6" fill="url(#complete-light)"/>
+            <circle cx="70" cy="45" r="8.5" fill="#ffc77a" fill-opacity=".15"/>
+            <path d="M110 17c.9 5.3 2.3 6.7 8 8-5.7 1.3-7.1 2.7-8 8-.9-5.3-2.3-6.7-8-8 5.7-1.3 7.1-2.7 8-8Z" fill="#ffe1ad" fill-opacity=".8"/>
+            <path d="M27 30c.6 3.5 1.5 4.4 5 5-3.5.6-4.4 1.5-5 5-.6-3.5-1.5-4.4-5-5 3.5-.6 4.4-1.5 5-5Z" fill="#ffd595" fill-opacity=".55"/>
+          </svg>
+        </div>
+
+        <p class="complete__eyebrow"><span class="complete__eyebrow-en" lang="en">CHAPTER COMPLETE</span><span class="complete__eyebrow-dot" aria-hidden="true"></span><span id="complete-chapter" class="complete__chapter">第一章 · 眠风原</span></p>
+        <h2 id="complete-title" class="complete__title">灯塔初明</h2>
+        <div class="complete__rule" aria-hidden="true"><span class="complete__rule-line"></span><span class="star-mark"></span><span class="complete__rule-line"></span></div>
+        <p id="complete-line" class="complete__line">灯塔的光穿过长夜，眠风原的风终于有了回音。</p>
+        <dl id="complete-stats" class="complete__stats" aria-label="第一章旅程记录" hidden></dl>
+        <div class="complete__actions">
+          <button id="btn-complete-continue" class="btn btn--primary" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M3.6 16.2c4.2-7.3 8.7-9.7 13.4-10.2m-4.6-2.6 4.9 2.4-3 4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4.2 12.4c1.6-2.1 3.5-3.7 6-5.1" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+            </svg>
+            <span class="btn__label">继续漫步</span>
+            <svg class="btn__arrow" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
+              <path d="M1 6h20.4M16.6 1.2 21.4 6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="btn-complete-menu" class="btn btn--ghost" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M3 9.3 10 3.4l7 5.9M5.2 8.4v8.1h9.6V8.4M8.3 16.5v-4.6h3.4v4.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn__label">返回主菜单</span>
+          </button>
+        </div>
+        <p class="complete__note"><span>第一章完成（垂直切片）</span><span class="complete__note-dot" aria-hidden="true"></span><span>灯火已亮，仍可在眠风原自由漫步</span></p>
       </div>
     </section>
 
@@ -217,7 +484,7 @@
         </svg>
         <p class="eyebrow eyebrow--center fallback__eyebrow">WEBGL2 · 星火未明</p>
         <h2 id="fallback-title" class="fallback__title">夜色暂未亮起</h2>
-        <p class="fallback__lead">当前浏览器未能启用 WebGL2，因此暂时无法呈现实时 3D 场景。</p>
+        <p class="fallback__lead">当前浏览器未能启用 WebGL2，因此暂时无法呈现眠风原的暮色草原与浮空遗迹。</p>
         <p class="fallback__advice">建议使用桌面版 <strong>Chrome</strong> 或 <strong>Edge</strong>，并在浏览器设置中开启<strong>硬件加速</strong>，然后重启浏览器并重新打开本页面。</p>
         <ol class="fallback__steps">
           <li>将桌面版 Chrome / Edge 更新到较新的版本。</li>
@@ -228,7 +495,7 @@
           <p class="fallback__detail-label">排查细节</p>
           <span id="fallback-detail"></span>
         </div>
-        <p class="fallback__note">M1 · 核心手感白盒 · v0.1.0</p>
+        <p class="fallback__note">M2 · 第一章「眠风原」· 垂直切片 · v0.2.0</p>
       </div>
     </section>
 
@@ -284,7 +551,7 @@
         <div class="boot__meter" aria-hidden="true"><span></span></div>
         <p id="boot-error" class="boot__error" role="alert" hidden></p>
       </div>
-      <p class="boot__edition">M1 · 核心手感白盒 · v0.1.0</p>
+      <p class="boot__edition">M2 · 第一章「眠风原」· 垂直切片 · v0.2.0</p>
     </section>
   </div>
 

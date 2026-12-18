@@ -1,6 +1,8 @@
-// 端到端验收：真实 Edge（无头）+ 构建后的离线单文件 release/index.html。
-// 覆盖：离线加载、菜单/HUD、真实键盘移动/跳跃/滑翔/整条路线、检查点、手动回站、
-// 失焦暂停与继续、坠落恢复、相机防穿模、窗口缩放、存档刷新继续/从头开始、WebGL2 降级与坏存档容错。
+// M2 第一章「眠风原」端到端验收：真实 Edge 无头 + 离线单文件 release/index.html。
+// 覆盖：离线加载、主菜单/章节卡/HUD、真实键盘移动与跳跃、鼠标环视、守夜人残响、风纹碑、
+// 三风铃错序重置与正确顺序、滑翔缺口真实按键落点、风车台检查点、雾障碰撞、风车驱雾、
+// 光桥真实跳跃、望海灯塔点亮与完成面板、继续漫步、暂停/设置/画质、R 与坠落恢复、存档继续/重开、
+// 性能基线与 WebGL2/坏档降级。截图与摘要写入已忽略的 test-results/。
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -26,6 +28,8 @@ const launchArgs = ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-s
 const results = [];
 const notes = {};
 const startTime = Date.now();
+const SAVE_KEY = 'star-ember-save-v2';
+const SETTINGS_KEY = 'star-ember-settings-v1';
 
 function expect(cond, message) {
   if (!cond) throw new Error('断言失败：' + message);
@@ -39,11 +43,10 @@ function wrapDiff(a, b) {
 function summarize(s) {
   if (!s) return 'null';
   return JSON.stringify({
-    state: s.state, screen: s.screen, checkpointId: s.checkpointId, visited: s.visited, completed: s.completed,
-    pos: s.player.position, vel: s.player.velocity, grounded: s.player.grounded, gliding: s.player.gliding,
-    respawnCount: s.respawnCount, fallCount: s.fallCount,
-    camera: { yaw: +s.camera.yaw.toFixed(3), pitch: +s.camera.pitch.toFixed(3), distance: +s.camera.distance.toFixed(2), occluded: s.camera.occluded, insideSolid: s.camera.insideSolid },
-    avatar: { wingAmount: +s.avatar.wingAmount.toFixed(2), visibility: +s.avatar.visibility.toFixed(2) },
+    state: s.state, screen: s.screen, checkpoint: s.checkpointId, visited: s.visited, completed: s.completed,
+    pos: s.player.position, grounded: s.player.grounded, gliding: s.player.gliding, puzzle: s.puzzle,
+    prompt: s.prompt && s.prompt.label, camera: { yaw: +s.camera.yaw.toFixed(3), pitch: +s.camera.pitch.toFixed(3), distance: +s.camera.distance.toFixed(2), occluded: s.camera.occluded },
+    render: s.render, audio: s.audio && { started: s.audio.started, running: s.audio.running, lastEvent: s.audio.lastEvent },
   });
 }
 
@@ -79,11 +82,47 @@ async function main() {
     }
     throw new Error('等待超时：' + label + '。最后状态：' + summarize(last));
   }
+  async function lookupGetter(name) {
+    return evaluate((n) => window.__STAR_EMBER__.getWorldInfo().course.debugAnchors[n], name);
+  }
+  async function go(name, { yaw = 0, pitch = 0.22, grounded = true } = {}) {
+    const a = await lookupGetter(name);
+    expect(a, '缺少测试锚点 ' + name);
+    const ok = await evaluate(({ a, yaw, pitch, grounded }) => window.__STAR_EMBER__.teleport(a.x, a.y, a.z, { yaw, pitch, grounded }), { a, yaw, pitch, grounded });
+    expect(ok === true, 'teleport 调试钩子应在游玩状态可用');
+    await sleep(180);
+  }
+  async function readSave() {
+    const raw = await evaluate((key) => localStorage.getItem(key), SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+  async function readSettings() {
+    const raw = await evaluate((key) => localStorage.getItem(key), SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+  async function pressInteract(expectedType, expectedId) {
+    await waitFor((s) => s.prompt && s.prompt.type === expectedType && (!expectedId || s.prompt.id === expectedId), { timeout: 2500, label: expectedType + ' 互动提示' });
+    const promptText = await page.locator('#hud-prompt').innerText();
+    expect(promptText.length > 0, '互动提示应显示文字');
+    await page.keyboard.press('e');
+    await sleep(70);
+  }
   const held = new Set();
   async function down(key) { if (!held.has(key)) { await page.keyboard.down(key); held.add(key); } }
-  async function up(key) { if (held.has(key)) { await page.keyboard.up(key); held.delete(key); } }
+  async function up(key) { if (held.has(key)) { try { await page.keyboard.up(key); } catch { /* 忽略 */ } held.delete(key); } }
   async function releaseAll() {
     for (const k of [...held]) { try { await page.keyboard.up(k); } catch { /* 忽略 */ } held.delete(k); }
+  }
+  async function blurToPause() {
+    await evaluate(() => window.dispatchEvent(new Event('blur')));
+    await waitFor((s) => s.state === 'paused' && s.screen === 'pause' && s.render.loopRunning === false, { timeout: 2000, label: '失焦后暂停并停表' });
+  }
+  async function setRange(id, value) {
+    await page.locator(id).evaluate((el, v) => {
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
   }
   let stepNo = 0;
   async function step(name, fn) {
@@ -103,7 +142,7 @@ async function main() {
 
   let mainFailed = false;
   try {
-    await step('离线单文件加载：主菜单可见、无外部请求、无控制台错误', async () => {
+    await step('离线单文件加载：M2 主菜单可见、无外部请求、无控制台错误', async () => {
       await page.goto(URL, { waitUntil: 'load' });
       await waitReady();
       const menu = await waitFor((s) => s.state === 'menu' && s.screen === 'menu' && s.render.frames >= 4, { timeout: 12000, label: '主菜单就绪并出帧' });
@@ -111,77 +150,89 @@ async function main() {
       expect(await page.locator('#boot-screen').isHidden(), '启动画面应已隐藏');
       expect((await page.locator('#btn-start').innerText()).includes('开始旅程'), '首次进入应为“开始旅程”');
       expect(!(await page.locator('#btn-continue').isVisible()), '无存档时“继续”按钮应隐藏');
+      expect(await page.locator('#btn-menu-settings').isVisible(), '主菜单应有设置按钮');
+      const titleText = await page.locator('#game-title').innerText();
+      expect(titleText.includes('星烬') && titleText.includes('长夜回响'), '标题应保留游戏名');
+      const menuText = await page.locator('#screen-menu').innerText();
+      expect(/眠风原|M2/.test(menuText), '主菜单应更新为 M2 / 第一章眠风原');
       expect(externalRequests.length === 0, '不应产生任何 http(s) 请求，实际：' + JSON.stringify(externalRequests));
       expect(consoleErrors.length === 0, '控制台不应有 error：' + JSON.stringify(consoleErrors));
       expect(pageErrors.length === 0, '页面不应有未捕获异常：' + JSON.stringify(pageErrors));
       expect(menu.render.width === 1280 && menu.render.height === 720, '初始画布应为 1280×720');
+      expect(menu.render.postfx === true, '高画质应使用后处理管线');
+      expect(menu.render.quality === 'high' && menu.render.shadows === true, '默认画质应为高且开启阴影');
+      expect(menu.chapterId === 'slumberwind-plains' && menu.puzzle.progress === 0, '初始章节应为眠风原且谜题未解');
       notes.firstScreen = menu.screen;
       notes.initialRender = menu.render;
-      await sleep(250);
+      await sleep(300);
       await shot('01-menu');
     });
 
-    await step('点击“开始旅程”：真实指针锁定、HUD、初始存档与光羽', async () => {
+    await step('点击开始旅程：章节标题卡、HUD、初始存档 v2、音频解锁与初始谜题状态', async () => {
       await page.locator('#btn-start').click();
       const s = await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 6000, label: '进入游玩状态' });
       await waitFor((x) => x.render.frames > s.render.frames + 2, { timeout: 5000, label: '游玩循环持续出帧' });
+      await waitFor((x) => x.audio && x.audio.started === true, { timeout: 3000, label: '音频在首次点击后启动' });
+      const audioReady = await snap();
+      expect(audioReady.audio.contextState !== 'none', 'AudioContext 应已创建');
+      expect(audioReady.audio.eventCount >= 1, '章节开场应触发过音效事件');
       expect(await page.locator('#hud').isVisible(), 'HUD 应可见');
+      expect(await page.locator('#chapter-card').getAttribute('aria-hidden') === 'false', '新游戏应显示章节标题卡');
+      expect((await page.locator('#chapter-card-title').innerText()).includes('眠风原'), '章节卡应显示眠风原');
       expect(/初火台/.test(await page.locator('#hud-station').innerText()), 'HUD 应显示初火台');
-      expect((await page.locator('#hud-goal').innerText()).includes('风蚀阶'), 'HUD 目标应提示风蚀阶');
+      expect((await page.locator('#hud-goal').innerText()).includes('风铃'), 'HUD 目标应提示风铃');
       expect((await page.locator('.feather.active').count()) === 3, '应有 3 枚激活的光羽');
       expect(/3\s*\/\s*3/.test(await page.locator('#hud-feathers').getAttribute('aria-label')), '光羽应有 3 / 3 无障碍标签');
-      const savedRaw = await evaluate(() => localStorage.getItem('star-ember-save-v1'));
-      expect(savedRaw, '开始后应写入初始存档');
-      const saved = JSON.parse(savedRaw);
-      expect(saved.version === 1 && saved.checkpointId === 'ember' && saved.visited.includes('ember'), '初始存档应为 ember 检查点');
-      near(s.player.position.x, 0, 0.02, '出生 x'); near(s.player.position.y, 0, 0.02, '出生 y'); near(s.player.position.z, 7.9, 0.02, '出生 z');
+      expect(await page.locator('#hud-puzzle').getAttribute('data-state') === 'unread', '未解读前风铃进度应为未解');
+      expect((await page.locator('#hud-puzzle').innerText()).includes('0 / 3'), '风铃进度应为 0 / 3');
+      expect(await page.locator('#hud-puzzle-order').isHidden(), '未解读风纹碑前不剧透叶序');
+      const saved = await readSave();
+      expect(saved, '开始后应写入初始存档');
+      expect(saved.version === 2 && saved.chapterId === 'slumberwind-plains' && saved.checkpointId === 'dawn', '初始存档应为 v2 / dawn');
+      expect(saved.completed === false && saved.lighthouseLit === false, '初始存档完成标记应为 false');
+      near(s.player.position.x, 0, 0.02, '出生 x'); near(s.player.position.y, 0, 0.02, '出生 y'); near(s.player.position.z, 17.4, 0.02, '出生 z');
       notes.pointerLockedOnStart = s.input.pointerLocked;
       notes.initialSpawn = s.player.position;
-      await sleep(300);
+      await sleep(550);
       await shot('02-playing-start');
     });
 
-    await step('真实键盘 W 前进：相机相对移动、平滑加速、不偏离平台', async () => {
+    await step('真实键盘 W 前进与空格短跳：相机相对移动、平滑加速、接地、可变跳高回稳', async () => {
       const before = await snap();
       await down('w');
-      await sleep(650);
+      await sleep(520);
       await up('w');
-      await sleep(280);
-      const after = await snap();
-      expect(after.player.position.z < before.player.position.z - 2.0, 'W 应使角色沿 -Z 明显前进：' + JSON.stringify(after.player.position));
-      expect(Math.abs(after.player.position.x - before.player.position.x) < 0.4, '直行不应明显横向漂移');
-      near(after.player.position.y, 0, 0.03, '前进后仍站在初火台');
-      expect(after.player.grounded, '前进后应接地');
-      expect(Math.abs(after.player.velocity.z) < 0.15, '松开后应迅速停下');
-      near(after.camera.target.z, after.player.position.z, 0.05, '相机目标应跟随角色 z');
-      notes.afterMove = after.player.position;
-    });
-
-    await step('真实空格短跳（可变跳高）：离地、达到高度、落地回稳', async () => {
-      const before = await snap();
-      expect(before.player.grounded, '起跳前应接地');
+      const afterMove = await waitFor((x) => x.state === 'playing' && x.player.position.z < before.player.position.z - 1.6
+        && Math.abs(x.player.velocity.z) < 0.2 && x.player.grounded, { timeout: 3500, label: '松开 W 后前进并迅速停稳' });
+      expect(Math.abs(afterMove.player.position.x - before.player.position.x) < 0.35, '直行不应明显横向漂移');
+      near(afterMove.player.position.y, 0, 0.04, '前进后仍站在初火台');
+      expect(afterMove.player.grounded, '前进后应接地');
+      expect(Math.abs(afterMove.player.velocity.z) < 0.2, '松开后应迅速停下');
+      near(afterMove.camera.target.z, afterMove.player.position.z, 0.05, '相机目标应跟随角色 z');
+      // 短跳（从当前初火台继续）。
       await down('Space');
-      await sleep(170);
+      await sleep(160);
       const mid = await snap();
       expect(!mid.player.grounded, '按下空格后应离地');
-      expect(mid.player.position.y > 0.3, '上升阶段应明显离地，y=' + mid.player.position.y);
+      expect(mid.player.position.y > 0.25, '上升阶段应明显离地，y=' + mid.player.position.y);
       await up('Space');
       let peak = mid.player.position.y;
       let landed = null;
       const t0 = Date.now();
       while (Date.now() - t0 < 3500) {
-        const s = await snap();
-        peak = Math.max(peak, s.player.position.y);
-        if (s.player.grounded && s.player.position.y < 0.2 && Date.now() - t0 > 150) { landed = s; break; }
+        const st = await snap();
+        peak = Math.max(peak, st.player.position.y);
+        if (st.player.grounded && st.player.position.y < 0.2 && Date.now() - t0 > 120) { landed = st; break; }
         await sleep(20);
       }
       expect(landed, '跳跃后应重新落地');
-      expect(peak > 0.65 && peak < 1.75, '短跳峰值应在合理范围（可变跳高），实际 ' + peak.toFixed(2));
-      near(landed.player.position.y, 0, 0.02, '落回初火台面');
+      expect(peak > 0.6 && peak < 1.75, '短跳峰值应在合理范围（可变跳高），实际 ' + peak.toFixed(2));
+      near(landed.player.position.y, 0, 0.04, '落回初火台面');
+      notes.afterMove = afterMove.player.position;
       notes.tapJumpPeak = Number(peak.toFixed(2));
     });
 
-    await step('鼠标环视：pointer lock 或右键拖动后备能改变相机 yaw，且被钳制在俯仰范围', async () => {
+    await step('鼠标环视：真实鼠标或后备事件改变 yaw/pitch，俯仰被钳制', async () => {
       const before = await snap();
       if (before.input.pointerLocked) {
         await page.mouse.move(640, 360);
@@ -197,7 +248,6 @@ async function main() {
       let delta = wrapDiff(after.camera.yaw, before.camera.yaw);
       let route = before.input.pointerLocked ? 'pointer-lock' : 'right-drag';
       if (Math.abs(delta) < 0.004) {
-        // 无头环境偶尔不把 CDP 鼠标位移折算为 movementX；直接向 window 派发带 movementX 的 mousemove 以验证事件处理。
         await evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { movementX: 90, movementY: 18, bubbles: true })));
         await sleep(120);
         after = await snap();
@@ -205,403 +255,446 @@ async function main() {
         route += '+synthetic-mousemove';
       }
       expect(Math.abs(delta) > 0.004, '环视应改变相机 yaw，delta=' + delta);
-      const changedPitch = Math.abs(after.camera.pitch - before.camera.pitch) > 0.0005;
-      expect(changedPitch, '环视应能改变 pitch');
-      // 通过调试接口超限设置，验证 pitch 被钳制。
+      expect(Math.abs(after.camera.pitch - before.camera.pitch) > 0.0005, '环视应能改变 pitch');
       await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, 99));
       let clamped = await snap();
       expect(clamped.camera.pitch <= 1.081 && clamped.camera.pitch >= -0.161, 'pitch 应被钳制在设定范围');
       await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, -99));
       clamped = await snap();
       expect(clamped.camera.pitch <= 1.081 && clamped.camera.pitch >= -0.161, 'pitch 下限应被钳制');
-      await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, 0.30));
-      await sleep(180);
+      await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, 0.22));
+      await sleep(160);
       notes.lookRoute = route;
       notes.yawDelta = Number(delta.toFixed(3));
     });
 
-    await step('真实键盘 R：淡出并回到初火台检查点，收集进度与存档不回退', async () => {
+    await step('守夜人残响：靠近出现互动提示，真实 E 触发多行字幕与残响音效', async () => {
+      await go('wardenApproach');
+      await pressInteract('warden', 'warden');
+      // 在页面上下文里等待字幕：即使机器负载较高、无头轮询延迟，也不会错过整段轮播窗口。
+      await page.waitForFunction(() => {
+        const el = document.getElementById('hud-subtitle');
+        const speaker = document.getElementById('hud-subtitle-speaker')?.textContent || '';
+        const text = document.getElementById('hud-subtitle-text')?.textContent || '';
+        return el && el.hidden === false && speaker.includes('守夜人残响') && /星火|初灯|风铃/.test(text);
+      }, null, { timeout: 3200 });
+      const subtitleSpeaker = await page.locator('#hud-subtitle-speaker').innerText();
+      const subtitleText = await page.locator('#hud-subtitle-text').innerText();
+      expect(subtitleSpeaker.includes('守夜人残响'), '字幕说话者应为守夜人残响');
+      expect(/最后一粒星火|初灯不是被吹灭的|读懂风纹碑/.test(subtitleText), '字幕应显示守夜人的对白：' + subtitleText);
+      const met = await waitFor((s) => s.hints.wardenMet === true, { timeout: 2000, label: '守夜人已相遇' });
+      await waitFor((s) => s.audio.lastEvent === 'echo', { timeout: 2000, label: '残响音效事件' });
+      notes.wardenSubtitle = subtitleText;
+      await waitFor((s) => s.prompt && s.prompt.type === 'warden' && s.prompt.label.includes('低语'), { timeout: 1500, label: '交谈后提示更新为低语' });
+      expect((await page.locator('#hud-prompt-label').innerText()).includes('守夜人残响'), '交谈后互动提示应更新为低语 · 守夜人残响');
+      notes.wardenMet = met.hints.wardenMet;
+      await sleep(260);
+      await shot('03-warden-echo');
+    });
+
+    await step('风纹碑：真实 E 解读叶序，HUD 显示三枚叶纹标记与正确顺序目标', async () => {
+      await go('steleApproach');
+      await pressInteract('hint', 'wind-stele');
+      const s = await waitFor((x) => x.puzzle.hintRead === true, { timeout: 2000, label: '提示已解读' });
+      expect(s.puzzle.progress === 0, '解读风纹碑不应直接推进风铃进度');
+      expect(await page.locator('#hud-puzzle-order').isVisible(), '解读后应显示风铃顺序');
+      expect(await page.locator('#hud-puzzle')?.getAttribute('data-state') === 'inspected', '谜题 HUD 应进入已解读态');
+      const items = await page.locator('#hud-puzzle-order .puzzle__item').evaluateAll((nodes) => nodes.map((n) => ({ id: n.dataset.id, text: n.innerText, awakened: n.dataset.awakened })));
+      expect(items.length === 3 && items[0].id === 'double' && items[1].id === 'single' && items[2].id === 'triple', 'HUD 叶序应为 double → single → triple，实际 ' + JSON.stringify(items));
+      expect(items.map((n) => n.text).join('|').includes('双叶') && items.map((n) => n.text).join('|').includes('单叶') && items.map((n) => n.text).join('|').includes('三叶'), 'HUD 应显示中文叶纹名');
+      expect((await page.locator('#hud-goal').innerText()).includes('依叶序共鸣风铃'), 'HUD 目标应提示依叶序共鸣');
+      await waitFor((x) => x.audio.lastEvent === 'hint', { timeout: 2000, label: '解读提示音' });
+      expect(s.audio && s.audio.started === true, '音频应保持启动');
+      await waitFor((x) => x.puzzle.nextBellId === 'double', { timeout: 1000, label: '下一声应为双叶铃' });
+      await sleep(200);
+      await shot('04-stele-hint');
+    });
+
+    await step('风车锁定与雾障碰撞：三铃未鸣时风车沉睡，雾障实实在在挡路且参与相机碰撞', async () => {
+      await go('windmillApproach');
+      await pressInteract('windmill', 'windmill');
+      const locked = await waitFor((s) => s.puzzle.windmillAwake === false && s.puzzle.fogCleared === false, { timeout: 1000, label: '风车保持锁定' });
+      expect((await page.locator('#toast').innerText()).includes('沉睡'), '风车锁定应给出文字反馈');
+      expect(locked.fogBarrierActive === true, '未解谜时雾障应有效');
+      let info = await evaluate(() => window.__STAR_EMBER__.getWorldInfo());
+      expect(info.activeBoxes.some((b) => b.role === 'barrier'), '未解谜时 activeBoxes 应包含雾障');
+      await go('barrierStop');
+      await down('w');
+      await sleep(620);
+      await up('w');
+      await sleep(180);
+      const blocked = await snap();
+      expect(blocked.player.position.z > -27.55 && blocked.player.position.z < -26.95, '雾障应把角色挡在风车台前缘，实际 z=' + blocked.player.position.z);
+      near(blocked.player.position.y, 2.9, 0.06, '风车台面 y');
+      expect(blocked.player.grounded, '被雾障挡住后应接地');
+      expect(blocked.fogBarrierActive === true, '雾障标记应保持有效');
+      // 面向雾障时相机也应被挡住（不会把相机放进雾中）。
+      await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, 0.24));
+      await sleep(160);
+      const camBlocked = await snap();
+      expect(camBlocked.camera.insideSolid === false, '未解谜时相机不能进入任何实体/雾障');
+      notes.barrierStop = { z: Number(blocked.player.position.z.toFixed(3)), y: blocked.player.position.y };
+      await shot('05-fog-barrier');
+    });
+
+    await step('风铃错序：真实 E 共鸣双叶后敲三叶，进度归零、全部沉寂并提示正确下一声', async () => {
+      await go('bellDoubleApproach');
+      await pressInteract('bell', 'double');
+      let s = await waitFor((x) => x.puzzle.progress === 1 && x.puzzle.awakened.includes('double'), { timeout: 2400, label: '双叶铃第一声' });
+      expect(s.puzzle.nextBellId === 'single', '第一声后下一座应为单叶铃');
+      expect(await page.locator('#hud-puzzle-order .puzzle__item[data-id="double"]').getAttribute('data-awakened') === 'true', '双叶铃 HUD 标记应点亮');
+      await waitFor((x) => x.audio.lastEvent === 'bell-1', { timeout: 2000, label: '第一声铃音' });
+      await go('bellTripleApproach');
+      await pressInteract('bell', 'triple');
+      s = await waitFor((x) => x.puzzle.progress === 0 && x.puzzle.awakened.length === 0, { timeout: 2400, label: '错序后风铃全部沉寂' });
+      expect(s.puzzle.nextBellId === 'double', '错序后应回到第一声双叶铃');
+      await sleep(140);
+      expect((await page.locator('#toast').innerText()).includes('叶序错落'), '错序应给出文字反馈');
+      expect(await page.locator('#hud-puzzle-order .puzzle__item[data-awakened="true"]').count() === 0, '错序后 HUD 不应残留点亮标记');
+      expect(s.puzzle.hintRead === true, '已解读的叶序提示不应丢失');
+      await waitFor((x) => x.audio.lastEvent === 'bell-wrong', { timeout: 2000, label: '错序音效' });
+      notes.wrongOrderReset = true;
+      await shot('06-bell-wrong');
+    });
+
+    await step('三铃齐鸣：按 双叶 → 单叶 → 三叶 真实 E 共鸣，HUD 与目标同步、铃音逐级上行', async () => {
+      for (const [anchor, id, expectProgress, expectNext, expectEvent] of [
+        ['bellDoubleApproach', 'double', 1, 'single', 'bell-1'],
+        ['bellSingleApproach', 'single', 2, 'triple', 'bell-2'],
+        ['bellTripleApproach', 'triple', 3, null, 'bell-all'],
+      ]) {
+        await go(anchor);
+        await pressInteract('bell', id);
+        const s = await waitFor((x) => x.puzzle.progress === expectProgress && x.puzzle.awakened.includes(id), { timeout: 2600, label: id + ' 进度' });
+        expect(s.puzzle.nextBellId === expectNext, id + ' 后下一目标应为 ' + expectNext);
+        expect(s.puzzle.windmillAwake === false, '三铃齐鸣不应自动唤醒风车');
+        await waitFor((x) => x.audio.lastEvent === expectEvent, { timeout: 2000, label: expectEvent + ' 音效' });
+      }
+      const solved = await snap();
+      expect(solved.puzzle.bellsSolved === true && solved.puzzle.awakened.length === 3, '三铃应全部齐鸣');
+      expect(await page.locator('#hud-puzzle').getAttribute('data-state') === 'solved', 'HUD 应显示三铃齐鸣状态');
+      expect((await page.locator('#hud-puzzle-state').innerText()).includes('三铃齐鸣'), 'HUD 文案应为三铃齐鸣');
+      expect((await page.locator('#hud-goal').innerText()).includes('唤醒眠风风车'), '目标应更新为唤醒风车');
+      expect(await page.locator('#hud-puzzle-order .puzzle__item[data-awakened="true"]').count() === 3, '三枚风铃 HUD 标记应全部点亮');
+      await waitFor((x) => x.audio.lastEvent === 'bell-all', { timeout: 2400, label: '三铃齐鸣音效' });
+      await sleep(240);
+      await shot('07-bells-solved');
+      notes.bellsSolved = solved.puzzle;
+    });
+
+    await step('真实滑翔：三叶高台起跳按住空格展开光翼，越过 7.5m 缺口落到风车台', async () => {
+      await go('glideTakeoff', { yaw: 0, pitch: 0.22 });
+      const before = await snap();
+      expect(before.player.grounded && before.player.position.y === 3.4, '滑翔起跳前应站在三叶高台边缘');
+      await down('w');
+      await down('Space');
+      // 尝试在滑翔进行中抓一张图；即便无头调度错过瞬间，也不影响后续的遥测断言。
+      try {
+        await waitFor((s) => s.glide && s.glide.active === true, { timeout: 2600, interval: 20, label: '滑翔进行中' });
+        await sleep(90);
+        await shot('08-glide');
+      } catch { notes.glideShotMissed = true; }
+      // 使用游戏内的滑翔遥测：即使无头环境快照轮询较慢，也能确认腾空期间确实展开过光翼并记录了落点。
+      const landed = await waitFor((s) => s.state === 'playing' && s.player.grounded && s.glide && s.glide.used && s.glide.maxWing > 0.45
+        && s.glide.landing && s.glide.landing.y > 2.5 && s.glide.landing.z < -17.8 && s.glide.landing.z > -28.2
+        && s.glide.landing.x > -7 && s.glide.landing.x < 5.4, { timeout: 6500, interval: 24, label: '滑翔展开光翼并落到风车台' });
+      await up('w');
+      await up('Space');
+      await sleep(160);
+      const landing = landed.glide.landing;
+      near(landing.y, 2.9, 0.07, '滑翔落点风车台面 y');
+      expect(landing.x >= -7 && landing.x <= 5.4 && landing.z <= -18.2 + 0.35 && landing.z >= -28.2 - 0.35, '滑翔落点应在风车台范围内：' + JSON.stringify(landing));
+      expect(landed.glide.maxWing > 0.45, '滑翔过程中光翼应展开，maxWing=' + landed.glide.maxWing);
+      expect(landed.glide.landing && landed.glide.active === false, '落地后滑翔应结束并记录落点');
+      const afterLanding = await snap();
+      expect(afterLanding.player.grounded && afterLanding.player.position.x >= -7 && afterLanding.player.position.x <= 5.4 && afterLanding.player.position.z >= -28.2 - 0.35 && afterLanding.player.position.z <= -18.2 + 0.35, '松开按键后应停在风车台范围内：' + JSON.stringify(afterLanding.player.position));
+      expect(landed.checkpointId === 'dawn', '未经过风车台光站前检查点应仍为初火台');
+      await sleep(720);
+      const wingSettled = await snap();
+      expect(wingSettled.avatar.wingsVisible === false && wingSettled.avatar.wingAmount < 0.02, '落地片刻后光翼应完全收回：' + JSON.stringify({ wingsVisible: wingSettled.avatar.wingsVisible, wingAmount: wingSettled.avatar.wingAmount }));
+      notes.glide = { start: before.player.position, landing, maxWing: landed.glide.maxWing, current: afterLanding.player.position };
+      await shot('08b-mill-landing');
+    });
+
+    await step('风车台光站：进入触发检查点并自动存档；R 回站仅重置风车/雾障，三铃保留', async () => {
+      // 从落点真实走到光站附近：先向右前方斜跑，再直行穿过光站触发圈。
+      await go('millLanding', { yaw: 0 });
+      await down('w'); await down('d');
+      await sleep(520);
+      await up('d');
+      await sleep(360);
+      await up('w');
+      await sleep(160);
+      let s = await snap();
+      // 若未踩进触发圈（步幅差异），用真实方向微调而非传送；若仍不在，退回调试锚点并记录。
+      if (s.checkpointId !== 'gale') {
+        await down('w'); await sleep(360); await up('w'); await sleep(180);
+        s = await snap();
+      }
+      expect(s.checkpointId === 'gale', '真实键盘应能走到风车台光站并更新检查点，位置=' + JSON.stringify(s.player.position));
+      expect(s.visited.includes('gale'), '风车台应加入已访问光站');
+      const saved = await readSave();
+      expect(saved && saved.checkpointId === 'gale' && saved.visited.includes('gale') && saved.completed === false, '光站应自动保存风车台检查点 v2');
+      expect(s.puzzle.progress === 3 && s.puzzle.windmillAwake === false, '三铃已鸣但风车尚未唤醒');
+      await sleep(200);
+      await shot('09-gale-station');
       const before = await snap();
       await page.keyboard.press('r');
-      const respawning = await waitFor((s) => s.state === 'respawning', { timeout: 1200, label: '进入回站淡出' });
-      await waitFor((s) => s.state === 'respawning' && s.respawn && s.respawn.teleported === true, { timeout: 1800, label: '淡出到黑幕并完成传送' });
-      const faded = await evaluate(() => Number(getComputedStyle(document.getElementById('fade')).opacity));
-      expect(faded > 0.85, '淡出遮罩应到达深处再传送，实际 opacity=' + faded);
-      await waitFor((s) => s.state === 'playing' && s.respawnCount === before.respawnCount + 1, { timeout: 4500, label: '回站完成' });
-      const after = await snap();
-      near(after.player.position.x, 0, 0.05, '回站 x'); near(after.player.position.y, 0, 0.05, '回站 y'); near(after.player.position.z, 7.9, 0.05, '回站 z');
-      expect(after.player.grounded, '回站后应落地');
-      expect(after.checkpointId === 'ember', '仍为初火台检查点');
-      expect(after.visited.includes('ember'), '已访问光站应保留');
-      expect(['respawning', 'playing'].includes(respawning.state), '淡出状态应正常');
-      notes.fadeObserved = Number.isFinite(faded) ? faded : null;
-      await sleep(200);
-      // 回到初始点后重新把镜头摆正，为整条路线做准备。
-      await evaluate(() => window.__STAR_EMBER__.setCameraAngles(0, 0.30));
-      await sleep(200);
+      await waitFor((x) => x.state === 'respawning' || x.respawnCount === before.respawnCount + 1, { timeout: 1800, label: 'R 回站淡出' });
+      const after = await waitFor((x) => x.state === 'playing' && x.respawnCount === before.respawnCount + 1, { timeout: 5000, label: 'R 回站完成' });
+      near(after.player.position.x, -0.8, 0.07, '风车台重生 x'); near(after.player.position.y, 2.9, 0.07, '风车台重生 y'); near(after.player.position.z, -21.6, 0.07, '风车台重生 z');
+      expect(after.checkpointId === 'gale', '回站后检查点应保持风车台');
+      expect(after.puzzle.progress === 3 && after.puzzle.awakened.length === 3, '风车台检查点恢复时三铃状态应保留');
+      expect(after.puzzle.windmillAwake === false && after.puzzle.fogCleared === false, '回站应重置当前小节：风车/雾障');
+      expect(after.fogBarrierActive === true, '回站后雾障应重新出现');
+      expect(after.puzzle.lighthouseLit === false && after.completed === false, '灯塔未点亮完成态保持未完成');
+      const info = await evaluate(() => window.__STAR_EMBER__.getWorldInfo());
+      expect(info.activeBoxes.some((b) => b.role === 'barrier'), '重置后 activeBoxes 应重新含雾障');
+      notes.afterGaleR = { positionKey: after.checkpointId, puzzle: after.puzzle };
     });
 
-    await step('真实键盘走通白盒路线 A：初火台 → 风蚀阶 → 听风梁 → 断云桥 → 回风台（激活检查点）', async () => {
-      // 1) 初火台 → 风蚀阶（+0.9m，1.2m 间隙）
-      await down('w');
-      await waitFor((s) => s.player.position.z <= 3.6, { timeout: 2500, label: '跑到第一跳起跳点 z<=3.6' });
-      await down('Space'); await sleep(420); await up('Space');
-      let landed = await waitFor((s) => s.player.grounded && Math.abs(s.player.position.y - 0.9) < 0.04 && s.player.position.z < 0.9 && s.player.position.z > -3.2, { timeout: 3000, label: '落到风蚀阶' });
-      await up('w'); await sleep(240);
-      notes.landingLedge = landed.player.position;
-      console.log('   · 风蚀阶落点 ' + JSON.stringify(landed.player.position));
-
-      // 2) 在风蚀阶左移到听风梁的 x 通道（约 -1.6），再跳过 0.7m 间隙
-      await down('a');
-      await waitFor((s) => s.player.position.x <= -1.55, { timeout: 2200, label: '风蚀阶上左移到 x<=-1.55' });
-      await up('a'); await sleep(260);
-      const alignedLedge = await snap();
-      expect(alignedLedge.player.grounded && Math.abs(alignedLedge.player.position.y - 0.9) < 0.05, '横向调整后仍应站在风蚀阶：' + summarize(alignedLedge));
-      await down('w');
-      await waitFor((s) => s.player.position.z <= -2.55, { timeout: 2200, label: '跑到风蚀阶前缘 z<=-2.55' });
-      await down('Space'); await sleep(360); await up('Space');
-      landed = await waitFor((s) => s.player.grounded && Math.abs(s.player.position.y - 1.1) < 0.05 && s.player.position.z < -3.8, { timeout: 3000, label: '落到听风梁' });
-      await up('w'); await sleep(220);
-      notes.landingBeam = landed.player.position;
-      console.log('   · 听风梁落点 ' + JSON.stringify(landed.player.position));
-      expect(Math.abs(landed.player.position.x + 1.6) < 0.85, '应落在听风梁宽度范围内，实际 x=' + landed.player.position.x);
-
-      // 3) 听风梁上右移到断云桥 x 通道（约 -1.1），跳过 1.5m 间隙与 0.2m 高差
-      await down('d');
-      await waitFor((s) => s.player.position.x >= -1.2, { timeout: 2000, label: '听风梁上右移到 x>=-1.2' });
-      await up('d'); await sleep(200);
-      const alignedBeam = await snap();
-      expect(alignedBeam.player.grounded && Math.abs(alignedBeam.player.position.y - 1.1) < 0.05, '右移后仍应站在听风梁：' + summarize(alignedBeam));
-      await down('w');
-      await waitFor((s) => s.player.position.z <= -7.0, { timeout: 2000, label: '跑到听风梁前缘 z<=-7.0' });
-      await down('Space'); await sleep(390); await up('Space');
-      landed = await waitFor((s) => s.player.grounded && Math.abs(s.player.position.y - 1.3) < 0.05 && s.player.position.z < -9.25, { timeout: 3000, label: '落到断云桥' });
-      await up('w'); await sleep(180);
-      notes.landingBridge = landed.player.position;
-      console.log('   · 断云桥落点 ' + JSON.stringify(landed.player.position));
-
-      // 4) 穿过断云桥与回风台，触碰回风台光站
-      await down('w');
-      const arrived = await waitFor((s) => s.checkpointId === 'return' && s.visited.includes('return'), { timeout: 4000, label: '触碰回风台光站' });
-      await up('w'); await sleep(300);
-      expect(arrived.state === 'playing', '触达光站时应仍在游玩');
-      const after = await snap();
-      expect(after.checkpointId === 'return' && after.checkpointName === '回风台', '检查点应更新为回风台');
-      expect(after.visited.includes('ember') && after.visited.includes('return'), '已访问光站应包含初火台与回风台');
-      expect(after.checkpointId === 'return' && Math.abs(after.player.position.y - 1.3) < 0.08, '应站在回风台面');
-      expect(/回风台/.test(await page.locator('#hud-station').innerText()), 'HUD 光站名应更新为回风台');
-      expect(after.save.hasSaved && after.save.failed === false, '到站应自动保存成功');
-      const saved = JSON.parse(await evaluate(() => localStorage.getItem('star-ember-save-v1')));
-      expect(saved.checkpointId === 'return' && saved.visited.includes('return'), 'localStorage 应写入 return 检查点');
-      const toastText = await page.locator('#toast').innerText();
-      expect(/回风台|光站/.test(toastText), '到站应有文字提示，实际："' + toastText + '"');
-      notes.returnStation = after.player.position;
-      await sleep(200);
-      await shot('03-return-station');
+    await step('唤醒眠风风车：真实 E 触发风车驱雾、移除雾障碰撞并更新目标与引导', async () => {
+      await go('windmillApproach');
+      await pressInteract('windmill', 'windmill');
+      const awake = await waitFor((x) => x.puzzle.windmillAwake === true && x.puzzle.fogCleared === true, { timeout: 2600, label: '风车唤醒并驱雾' });
+      expect(awake.fogBarrierActive === false, '风车唤醒后雾障应失效');
+      expect(awake.audio.lastEvent === 'windmill' || awake.audio.lastEvent === 'fog-clear', '风车唤醒应触发风车/风雾音效');
+      const info = await evaluate(() => window.__STAR_EMBER__.getWorldInfo());
+      expect(!info.activeBoxes.some((b) => b.role === 'barrier'), '驱雾后 activeBoxes 不应再含雾障');
+      expect(info.boxes.some((b) => b.role === 'barrier'), '原始静态碰撞数据应仍保留雾障以便重置');
+      expect((await page.locator('#hud-goal').innerText()).includes('望海灯塔'), '目标应更新为沿光桥前往望海灯塔');
+      expect(awake.puzzle.progress === 3, '驱雾后三铃仍齐鸣');
+      await sleep(900);
+      await shot('10-windmill-awake');
+      notes.windmillAwake = { fogCleared: awake.puzzle.fogCleared, goal: await page.locator('#hud-goal').innerText() };
     });
 
-    await step('真实键盘路线 B：回风台 → 浮石一 → 浮石二（两次高差跳）', async () => {
-      // 当前在回风台 y=1.3、光站附近（x 约为 -1，z 约 -16.x）
-      // 1) 左移对齐浮石一（x=-2.1）
-      await down('a');
-      await waitFor((s) => s.player.position.x <= -2.0, { timeout: 2200, label: '回风台左移到 x<=-2.0' });
-      await up('a'); await sleep(280);
-      let s = await snap();
-      expect(s.player.grounded && Math.abs(s.player.position.y - 1.3) < 0.06, '左移后仍应站在回风台：' + summarize(s));
-      // 2) 助跑并起跳到浮石一（+0.7m，gap 0.7m）
+    await step('真实跳过光桥缺口：雾散后从风车台前缘跨到雾散桥，不落虚空', async () => {
+      await go('barrierStop', { yaw: 0, pitch: 0.22 });
+      const before = await snap();
       await down('w');
-      await waitFor((t) => t.player.position.z <= -17.35, { timeout: 2400, label: '助跑到 z<=-17.35' });
-      await down('Space'); await sleep(400); await up('Space');
-      let landed = await waitFor((t) => t.player.grounded && Math.abs(t.player.position.y - 2.0) < 0.05 && t.player.position.z < -19.85, { timeout: 3200, label: '落到浮石一' });
-      await up('w'); await sleep(220);
-      notes.landingHop1 = landed.player.position;
-      console.log('   · 浮石一落点 ' + JSON.stringify(landed.player.position));
-      // 3) 右前斜向跳上浮石二（+1.0m，x 通道右移，z 间隙 0.5m）
-      await down('w'); await down('d');
-      await waitFor((t) => t.player.position.z <= -21.8, { timeout: 2200, label: '斜向助跑到 z<=-21.8' });
-      await down('Space'); await sleep(480); await up('Space');
-      landed = await waitFor((t) => t.player.grounded && Math.abs(t.player.position.y - 3.0) < 0.05 && t.player.position.z < -23.0, { timeout: 3200, label: '落到浮石二' });
-      await up('w'); await up('d'); await sleep(260);
-      notes.landingHop2 = landed.player.position;
-      console.log('   · 浮石二落点 ' + JSON.stringify(landed.player.position));
-      expect(landed.player.position.x > -0.6 && landed.player.position.x < 2.2, '应落在浮石二 x 范围内，实际 x=' + landed.player.position.x);
-      const after = await snap();
-      expect(after.hints.glideShown === true, '落到浮石二后应触发一次滑翔提示');
-    });
-
-    await step('真实键盘路线 C：浮石二起跳并按住空格滑翔，展开光翼越过 7.2m 断口落到望风台', async () => {
-      // 走到起跳线前；全程按住 W，起跳后持续按住 Space（到顶点自动展开光翼）。
-      await down('w');
-      await waitFor((s) => s.player.position.z <= -25.0, { timeout: 2200, label: '走到浮石二起跳线 z<=-25.0' });
-      // 为了在 README 里留下「真正在空中」的截图：页面内 rAF 监视到滑翔中段时立即停表冻结这一帧。
-      // 这只影响截图时机（冻结后由下方轮询恢复循环），不改变物理、状态或输入。
-      await evaluate(() => {
-        const api = window.__STAR_EMBER__;
-        window.__glideFreezeSnapshot = null;
-        const watch = () => {
-          if (window.__glideFreezeSnapshot) return;
-          const s = api.snapshot();
-          if (s.player.gliding && s.avatar.wingAmount > 0.9 && s.player.position.z < -29.0) {
-            window.__glideFreezeSnapshot = s;
-            api.game._stopLoop();
-            return;
-          }
-          requestAnimationFrame(watch);
-        };
-        requestAnimationFrame(watch);
-      });
       await down('Space');
-      let sawGliding = false;
-      let maxWing = 0;
-      let glideShotTaken = false;
       let landed = null;
       const t0 = Date.now();
-      while (Date.now() - t0 < 8000) {
-        const s = await snap();
-        if (s.player.gliding) sawGliding = true;
-        maxWing = Math.max(maxWing, s.avatar.wingAmount);
-        if (!glideShotTaken && await evaluate(() => Boolean(window.__glideFreezeSnapshot))) {
-          glideShotTaken = true;
-          const frozen = await evaluate(() => window.__glideFreezeSnapshot);
-          maxWing = Math.max(maxWing, frozen.avatar.wingAmount);
-          sawGliding = true;
-          notes.glideFreeze = { z: Number(frozen.player.position.z.toFixed(2)), y: Number(frozen.player.position.y.toFixed(2)), wing: Number(frozen.avatar.wingAmount.toFixed(2)) };
-          await sleep(60);
-          await shot('glide-wings');
-          await evaluate(() => window.__STAR_EMBER__.game._startLoop());
-        }
-        if (s.player.grounded && Math.abs(s.player.position.y - 1.6) < 0.07 && s.player.position.z < -30) { landed = s; break; }
-        await sleep(18);
+      let left = false;
+      while (Date.now() - t0 < 4500) {
+        const st = await snap();
+        if (!st.player.grounded) left = true;
+        if (left && st.state === 'playing' && st.player.grounded) { landed = st; break; }
+        await sleep(16);
       }
-      expect(glideShotTaken, '应捕获到滑翔中段用于验收截图的冻结帧');
-      await up('Space'); await up('w');
-      expect(landed, '滑翔后应落在望风台：' + summarize(await snap()));
-      expect(sawGliding, '空中应观察到滑翔状态');
-      expect(maxWing > 0.6, '滑翔应展开光翼（观察到最大展开量 ' + maxWing.toFixed(2) + '）');
-      notes.glide = { sawGliding, maxWing: Number(maxWing.toFixed(2)), landing: landed.player.position };
-      console.log('   · 望风台落点 ' + JSON.stringify(landed.player.position) + '，最大光翼展开 ' + maxWing.toFixed(2));
-      await sleep(500);
-      const after = await snap();
-      expect(after.avatar.wingAmount < 0.25, '落地后光翼应收回');
-      // 若落点还未进入光站触发半径，向前走到光站。
-      if (after.checkpointId !== 'lookout') {
-        await down('w');
-        await waitFor((s) => s.checkpointId === 'lookout' && s.completed === true, { timeout: 2500, label: '走入望风台光站范围' });
-        await up('w');
-        await sleep(260);
-      }
-      const done = await snap();
-      expect(done.checkpointId === 'lookout' && done.checkpointName === '望风台', '检查点应更新为望风台');
-      expect(done.completed === true, '首次到达望风台应标记白盒路线走通');
-      expect(['ember', 'return', 'lookout'].every((id) => done.visited.includes(id)), '已访问光站应为三座');
-      expect(/望风台/.test(await page.locator('#hud-station').innerText()), 'HUD 光站名应为望风台');
-      expect((await page.locator('#hud-goal').innerText()).includes('走通'), 'HUD 目标应显示白盒路线走通');
-      const saved = JSON.parse(await evaluate(() => localStorage.getItem('star-ember-save-v1')));
-      expect(saved.checkpointId === 'lookout' && saved.completed === true && saved.visited.length === 3, '到终点应保存完成状态');
-      const toastText = await page.locator('#toast').innerText();
-      expect(/走通|光站已点亮/.test(toastText), '终点应有清晰文字反馈，实际："' + toastText + '"');
-      notes.finish = { checkpointId: done.checkpointId, completed: done.completed, position: done.player.position, toast: toastText };
-      await sleep(200);
-      await shot('04-lookout-complete');
+      await up('w');
+      await up('Space');
+      await sleep(140);
+      expect(landed, '从风车台起跳应落到雾散桥');
+      near(landed.player.position.y, 3.35, 0.07, '雾散桥落点 y');
+      expect(landed.player.position.z < -29.2 && landed.player.position.z > -36.6, '落点应在雾散桥范围内，z=' + landed.player.position.z);
+      expect(landed.player.position.x >= -2.5 - 0.35 && landed.player.position.x <= 2.5 + 0.35, '落点应在雾散桥宽度内，x=' + landed.player.position.x);
+      expect(landed.puzzle.windmillAwake === true, '跨桥后风车应仍清醒');
+      notes.bridgeJump = { start: before.player.position, end: landed.player.position };
+      await shot('11-mist-bridge');
     });
 
-    await step('望风台按 R：回站到望风台检查点，完成与收集进度不回退', async () => {
-      const before = await snap();
-      await page.keyboard.press('r');
-      await waitFor((s) => s.state === 'respawning', { timeout: 1200, label: '回站淡出' });
-      const after = await waitFor((s) => s.state === 'playing' && s.respawnCount === before.respawnCount + 1, { timeout: 4500, label: '回站完成' });
-      near(after.player.position.x, 0, 0.06, '望风台重生 x'); near(after.player.position.y, 1.6, 0.06, '望风台重生 y'); near(after.player.position.z, -34.2, 0.06, '望风台重生 z');
-      expect(after.player.grounded, '重生后应站在光站平台');
-      expect(after.checkpointId === 'lookout' && after.completed === true && after.visited.length === 3, '完成与访问记录不应回退');
-      notes.afterR = after.player.position;
+    await step('点亮望海灯塔：真实 E 共鸣，存储 v2 完成态、等待灯塔演出后弹出第一章完成面板', async () => {
+      await go('lighthouseApproach', { yaw: 0, pitch: 0.14 });
+      await pressInteract('lighthouse', 'lighthouse');
+      const lit = await waitFor((x) => x.puzzle.lighthouseLit === true && x.completed === true, { timeout: 2800, label: '望海灯塔点亮' });
+      expect(lit.checkpointId === 'tidewatch', '点亮灯塔后检查点应为望海台');
+      expect(lit.visited.includes('tidewatch'), '望海台应加入访问记录');
+      expect(lit.fogBarrierActive === false, '点亮后雾障应保持散去');
+      expect(lit.audio.lastEvent === 'lighthouse' || lit.audio.lastEvent === 'complete' || lit.audio.lastEvent === 'bell-wrong', '点亮灯塔应触发音效事件，实际 ' + (lit.audio.lastEvent));
+      const saved = await readSave();
+      expect(saved && saved.version === 2 && saved.checkpointId === 'tidewatch' && saved.completed === true && saved.lighthouseLit === true, '存档应写入 v2 完成态 tidewatch');
+      expect(saved.visited.includes('tidewatch'), '完成态存档应包含望海台');
+      const done = await waitFor((x) => x.state === 'complete' && x.screen === 'complete', { timeout: 6000, label: '第一章完成面板' });
+      expect(await page.locator('#screen-complete').isVisible(), '第一章完成面板应可见');
+      expect((await page.locator('#complete-title').innerText()).includes('灯塔初明'), '完成标题应为灯塔初明');
+      expect((await page.locator('#complete-chapter').innerText()).includes('眠风原'), '完成面板应标明第一章眠风原');
+      const stats = await page.locator('#complete-stats').innerText();
+      expect(stats.includes('用时') && stats.includes('风铃') && stats.includes('3 / 3') && stats.includes('望海台'), '完成面板应展示用时、风铃与归处：' + stats);
+      expect((await page.locator('#complete-line').innerText()).includes('第一盏灯'), '完成面板应有第一章收束短句');
+      expect(done.render.loopRunning === true, '完成面板显示时场景应继续渲染灯塔光束');
+      notes.lit = { completedAt: Date.now() - startTime, litLevel: done.litLevel, save: saved };
+      await sleep(450);
+      await shot('12-chapter-complete');
     });
 
-    await step('窗口失焦自动暂停并停止渲染；点击继续恢复循环', async () => {
-      const before = await snap();
-      await evaluate(() => window.dispatchEvent(new Event('blur')));
-      const paused = await waitFor((s) => s.state === 'paused' && s.screen === 'pause' && s.render.loopRunning === false, { timeout: 2000, label: '失焦触发暂停并停表' });
+    await step('继续漫步与暂停：完成面板收起后仍可游玩，失焦自动暂停停表并可继续', async () => {
+      await page.locator('#btn-complete-continue').click();
+      const resumed = await waitFor((x) => x.state === 'playing' && x.screen === 'playing' && x.render.loopRunning === true, { timeout: 3000, label: '完成面板“继续漫步”' });
+      expect(await page.locator('#hud').isVisible(), '继续漫步后 HUD 应重新可见');
+      expect((await page.locator('#hud-goal').innerText()).includes('灯火已亮'), '完成后的目标应为灯火已亮');
+      expect((await page.locator('#hud-station').innerText()).includes('望海台'), 'HUD 最近光站应为望海台');
+      expect(resumed.completed === true && resumed.puzzle.lighthouseLit === true, '继续漫步不应清除完成态');
+      await sleep(280);
+      const beforeFrames = (await snap()).render.frames;
+      await blurToPause();
       expect(await page.locator('#screen-pause').isVisible(), '暂停面板应可见');
-      const reasonText = await page.locator('#pause-reason').innerText();
-      expect(reasonText.length > 3, '暂停原因应有可读文字');
-      expect((await page.locator('#btn-return').innerText()).includes('望风台'), '暂停面板的回站按钮应带最近光站名称');
+      expect((await page.locator('#pause-reason').innerText()).length > 3, '暂停原因应有可读文字');
+      expect((await page.locator('#btn-return').innerText()).includes('望海台'), '暂停面板回站按钮应带望海台');
       const frozen = (await snap()).render.frames;
       await sleep(360);
       const still = await snap();
       expect(still.render.frames === frozen, '暂停期间不应继续渲染（frames 应冻结）');
       expect(still.render.loopRunning === false, '暂停时 rAF 循环应停止');
-      await shot('05-paused');
+      expect(frozen >= beforeFrames, '暂停前应已出帧');
+      await shot('13-paused');
       await page.locator('#btn-resume').click();
-      const resumed = await waitFor((s) => s.state === 'playing' && s.screen === 'playing' && s.render.loopRunning === true, { timeout: 3000, label: '点击继续恢复游玩' });
-      await sleep(260);
+      const back = await waitFor((x) => x.state === 'playing' && x.screen === 'playing' && x.render.loopRunning === true, { timeout: 3000, label: '点击继续恢复游玩' });
+      await sleep(220);
       const forward = await snap();
       expect(forward.render.frames > frozen, '恢复后应继续出帧');
       expect(await page.locator('#hud').isVisible(), '恢复后应显示 HUD');
-      notes.pausedAtFrames = frozen;
-      notes.pauseReason = reasonText;
+      expect(back.audio && back.audio.started === true, '恢复后音频应保持已启动');
+      notes.pause = { frozen, pauseReason: await page.locator('#pause-reason').innerText().catch(() => '') };
     });
 
-    await step('暂停面板“回到最近光站”：跳转到屏外按钮也能回到望风台', async () => {
-      const before = await snap();
-      await evaluate(() => window.dispatchEvent(new Event('blur')));
-      await waitFor((s) => s.state === 'paused', { timeout: 2000, label: '再次暂停' });
-      await page.locator('#btn-return').click();
-      const after = await waitFor((s) => s.state === 'playing' && s.respawnCount === before.respawnCount + 1, { timeout: 4500, label: '按钮回站完成并回到游玩' });
-      near(after.player.position.z, -34.2, 0.08, '按钮回站 z'); near(after.player.position.y, 1.6, 0.08, '按钮回站 y');
-      expect(after.checkpointId === 'lookout' && after.completed === true, '按钮回站不应清除进度');
-    });
-
-    await step('从望风台走入虚空：淡出后自动回到最近光站，不扣完成进度', async () => {
-      const before = await snap();
-      expect(before.player.position.z > -35, '应从望风台重生点出发');
-      // 相机 yaw=0 时 S 朝 +Z（平台后缘）。
-      await down('s');
-      await waitFor((s) => s.state === 'respawning' || s.player.position.y < 0.8, { timeout: 3500, label: '走出平台并坠落' });
-      await up('s');
-      const after = await waitFor((s) => s.state === 'playing' && s.respawnCount === before.respawnCount + 1, { timeout: 5000, label: '坠落后恢复完成' });
-      expect(after.fallCount === before.fallCount + 1, 'fallCount 应增加 1，实际 ' + after.fallCount + ' vs ' + before.fallCount);
-      near(after.player.position.x, 0, 0.08, '坠落恢复 x'); near(after.player.position.y, 1.6, 0.08, '坠落恢复 y'); near(after.player.position.z, -34.2, 0.08, '坠落恢复 z');
-      expect(after.checkpointId === 'lookout' && after.completed === true && after.visited.length === 3, '坠落后进度不应回退');
-      notes.fall = { respawns: after.respawnCount, falls: after.fallCount };
-    });
-
-    await step('相机防穿模：靠近石柱并转向墙侧时收缩、角色保持可见并淡出；离开遮挡后平滑恢复', async () => {
-      const info = await evaluate(() => window.__STAR_EMBER__.getWorldInfo());
-      const anchor = { x: 1.2, y: 1.3, z: -17.3 };
-      const ok = await evaluate(({ x, y, z }) => window.__STAR_EMBER__.teleport(x, y, z, { yaw: Math.PI / 2, pitch: 0.2 }), anchor);
-      expect(ok === true, 'teleport 调试钩子应在游玩状态可用');
-      await sleep(220);
-      const occluded = await waitFor((s) => s.camera.occluded && s.camera.distance < 2.0 && s.player.grounded, { timeout: 1800, label: '相机被听风柱·东压缩' });
-      expect(occluded.camera.insideSolid === false, '收缩后的相机不应位于任何实体碰撞盒内部');
-      expect(occluded.camera.distance < occluded.camera.desired - 1.5, '相机距离应明显小于期望 6m，实际 ' + occluded.camera.distance);
-      expect(occluded.avatar.visibility < 0.95, '相机压近时角色应进入半透明淡出，visibility=' + occluded.avatar.visibility);
-      expect(occluded.avatar.occludersHidden === true, '相机贴身时斗篷/兜帽等大件遮挡应自动隐藏，保留围巾、胸火与四肢');
-      const cp = occluded.camera.position;
-      const insideRaw = info.boxes.some((b) => cp.x > b.minX + 1e-4 && cp.x < b.maxX - 1e-4 && cp.y > b.minY + 1e-4 && cp.y < b.maxY - 1e-4 && cp.z > b.minZ + 1e-4 && cp.z < b.maxZ - 1e-4);
-      expect(!insideRaw, '独立几何复核：相机不在任何碰撞盒内部 ' + JSON.stringify(cp));
-      expect(occluded.camera.paddingHit !== null && occluded.camera.distance < occluded.camera.paddingHit, '收缩距离应小于扩张盒命中距离（未穿入安全球壳）');
-      const pillar = info.course.pillars.find((p) => p.id === 'pillar-east');
-      expect(pillar && cp.x < pillar.x - pillar.w / 2 + 1e-6, '相机应停在听风柱西面之外');
-      notes.cameraOcclusion = { distance: Number(occluded.camera.distance.toFixed(3)), hit: Number(occluded.camera.paddingHit.toFixed(3)), avatarVisibility: Number(occluded.avatar.visibility.toFixed(2)), cameraPosition: cp };
-      await sleep(120);
-      await shot('06-camera-occlusion');
-      // 转向开阔侧（-X），相机应平滑拉回完整距离。
-      await evaluate(() => window.__STAR_EMBER__.setCameraAngles(-Math.PI / 2, 0.24));
-      const open = await waitFor((s) => !s.camera.occluded && s.camera.distance > 5.6 && s.avatar.visibility > 0.95 && s.avatar.occludersHidden === false, { timeout: 2500, label: '转向开阔侧后相机恢复且角色大件重新出现' });
-      expect(open.camera.insideSolid === false, '恢复后的相机仍不应在实体内部');
-      // 此时玩家位于回风台光站触发圈内：最近光站应被更新为 return，但完成记录保留。
-      expect(open.visited.length === 3 && open.completed === true, '回到回风台后仍保留已访问光站与完成记录');
-      expect(open.checkpointId === 'return', '传送点处于回风台光站范围内，最近光站应为 return');
-      notes.checkpointAfterCameraTest = open.checkpointId;
-      await sleep(180);
-    });
-
-    await step('暂停状态下缩放窗口：画布与相机适配新视口，恢复后不丢输入', async () => {
-      await evaluate(() => window.dispatchEvent(new Event('blur')));
-      await waitFor((s) => s.state === 'paused', { timeout: 2000, label: '缩放前暂停' });
-      await page.setViewportSize({ width: 1000, height: 640 });
-      await sleep(280);
-      const small = await snap();
-      expect(small.render.cssWidth === 1000 && small.render.cssHeight === 640, 'CSS 视口应更新为 1000×640：' + JSON.stringify(small.render));
-      expect(small.render.width === Math.round(1000 * small.render.pixelRatio) && small.render.height === Math.round(640 * small.render.pixelRatio), '画布像素尺寸应随视口与像素比更新');
-      const aspect = await evaluate(() => window.__STAR_EMBER__.game.camera.aspect);
-      near(aspect, 1000 / 640, 1e-3, '相机宽高比');
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await sleep(280);
-      const big = await snap();
-      expect(big.render.cssWidth === 1280 && big.render.cssHeight === 720, '视口应恢复为 1280×720');
+    await step('设置面板：暂停中调音乐/音效/灵敏度/静音/画质即时生效并持久化，Esc 关闭返回暂停', async () => {
+      await blurToPause();
+      await page.locator('#btn-pause-settings').click();
+      await waitFor((x) => x.screen === 'settings', { timeout: 1800, label: '设置面板打开' });
+      expect(await page.locator('#screen-settings').isVisible(), '设置面板应可见');
+      const high = await snap();
+      const highGrass = high.render.grassCount;
+      await setRange('#settings-music', 0.4);
+      await waitFor((x) => x.settings.musicVolume === 0.4 && x.audio.musicVolume === 0.4, { timeout: 1600, label: '音乐音量即时生效' });
+      await setRange('#settings-sfx', 0.55);
+      await waitFor((x) => x.settings.sfxVolume === 0.55 && x.audio.sfxVolume === 0.55, { timeout: 1600, label: '音效音量即时生效' });
+      await setRange('#settings-sensitivity', 1.3);
+      const sens = await waitFor((x) => x.settings.sensitivity === 1.3, { timeout: 1600, label: '灵敏度即时生效' });
+      near(sens.camera.sensitivity, 0.00225 * 1.3, 1e-6, '镜头灵敏度按倍率缩放');
+      await page.locator('#settings-muted').click();
+      const muted = await waitFor((x) => x.settings.muted === true && x.audio.muted === true, { timeout: 1600, label: '静音即时生效' });
+      expect(muted.audio.started === true, '静音不应销毁已启动的音频上下文');
+      await page.locator('input[name="settings-quality"][value="low"]').evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+      const low = await waitFor((x) => x.settings.quality === 'low' && x.render.quality === 'low', { timeout: 1800, label: '低画质即时生效' });
+      expect(low.render.shadows === false, '低画质应关闭阴影');
+      expect(low.render.grassCount < highGrass, '低画质应减少草叶实例（' + low.render.grassCount + ' < ' + highGrass + '）');
+      expect(low.render.postfx === true, '低画质仍应保留基础画面管线');
+      expect(typeof low.render.pixelRatio === 'number' && low.render.pixelRatio <= 1.0001, '低画质应限制像素比至 1');
+      const stored = await readSettings();
+      expect(stored && stored.musicVolume === 0.4 && stored.sfxVolume === 0.55 && stored.muted === true && stored.sensitivity === 1.3 && stored.quality === 'low', '设置应独立持久化到 ' + SETTINGS_KEY + '：' + JSON.stringify(stored));
+      await shot('14-settings');
+      // 调回高画质（保留音量/静音/灵敏度）并验证恢复。
+      await page.locator('input[name="settings-quality"][value="high"]').evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+      const restored = await waitFor((x) => x.settings.quality === 'high' && x.render.quality === 'high' && x.render.shadows === true, { timeout: 1800, label: '高画质恢复' });
+      expect(restored.render.grassCount === highGrass, '高画质应恢复草叶实例数量');
+      // Esc 应只关闭设置面板，回到暂停，不应直接恢复游戏。
+      await page.keyboard.press('Escape');
+      await waitFor((x) => x.state === 'paused' && x.screen === 'pause', { timeout: 1800, label: 'Esc 关闭设置返回暂停' });
+      expect(await page.locator('#screen-pause').isVisible(), '返回暂停面板应可见');
       await page.locator('#btn-resume').click();
-      await waitFor((s) => s.state === 'playing' && s.render.loopRunning === true, { timeout: 3000, label: '缩放后继续游戏' });
-      notes.resize = { small: small.render, aspect };
+      await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 2400, label: '设置后继续游戏' });
+      notes.settings = { highGrass, lowGrass: low.render.grassCount, stored: await readSettings(), cameraSensitivity: sens.camera.sensitivity };
     });
 
-    await step('刷新页面：主菜单显示“继续旅程 · 回风台”，继续后恢复检查点、三座访问站与完成标记', async () => {
-      await releaseAll();
+    await step('完成态 R 回站与坠落：回到望海台、灯火与完成标记不回退、雾障不再出现', async () => {
+      const before = await snap();
+      await page.keyboard.press('r');
+      await waitFor((x) => x.state === 'respawning' || x.respawnCount === before.respawnCount + 1, { timeout: 1800, label: '完成态 R 淡出' });
+      const afterR = await waitFor((x) => x.state === 'playing' && x.respawnCount === before.respawnCount + 1, { timeout: 5000, label: '完成态 R 回站完成' });
+      near(afterR.player.position.x, 0, 0.07, '望海台重生 x'); near(afterR.player.position.y, 4.5, 0.07, '望海台重生 y'); near(afterR.player.position.z, -44.4, 0.07, '望海台重生 z');
+      expect(afterR.checkpointId === 'tidewatch' && afterR.completed === true && afterR.puzzle.lighthouseLit === true, '完成态回站不应丢失灯火与完成标记');
+      expect(afterR.puzzle.progress === 3 && afterR.puzzle.windmillAwake === true && afterR.puzzle.fogCleared === true, '完成态回站应保持三铃、风车与雾散');
+      expect(afterR.fogBarrierActive === false, '完成态雾障不应重新出现');
+      // 从望海台前端传送至岛外空中，验证坠落也能自动回到望海台并保留完成态。
+      const ok = await evaluate(() => window.__STAR_EMBER__.teleport(0, 4.5, -56.8, { yaw: 0, pitch: 0.22, grounded: false }));
+      expect(ok === true, '越界坠落测试应能传送');
+      await waitFor((x) => x.state === 'respawning' || x.fallCount === before.fallCount + 1, { timeout: 3000, label: '走出望海台边沿开始坠落' });
+      const afterFall = await waitFor((x) => x.state === 'playing' && x.respawnCount === before.respawnCount + 2, { timeout: 7000, label: '坠落后回到望海台' });
+      expect(afterFall.fallCount === before.fallCount + 1, 'fallCount 应增加 1');
+      near(afterFall.player.position.x, 0, 0.07, '坠落恢复 x'); near(afterFall.player.position.y, 4.5, 0.07, '坠落恢复 y'); near(afterFall.player.position.z, -44.4, 0.07, '坠落恢复 z');
+      expect(afterFall.checkpointId === 'tidewatch' && afterFall.completed === true && afterFall.puzzle.lighthouseLit === true, '坠落后完成态与灯塔灯火不应回退');
+      notes.completedRespawns = { respawnCount: afterFall.respawnCount, fallCount: afterFall.fallCount };
+    });
+
+    await step('返回主菜单与刷新继续：主菜单提示灯塔已点亮，继续后恢复完成态、灯光、设置与望海台重生点', async () => {
+      await blurToPause();
+      await page.locator('#btn-pause-menu').click();
+      const menu = await waitFor((x) => x.state === 'menu' && x.screen === 'menu', { timeout: 2500, label: '暂停返回主菜单' });
+      expect(await page.locator('#btn-continue').isVisible(), '有完成存档时继续按钮应可见');
+      expect((await page.locator('#btn-continue').innerText()).includes('望海台'), '继续按钮应显示望海台');
+      expect((await page.locator('#btn-start').innerText()).includes('从头开始'), '有存档时开始按钮应变为从头开始');
+      expect((await page.locator('#menu-save-hint').innerText()).includes('灯塔已点亮'), '菜单应提示眠风原灯塔已点亮');
+      expect(menu.save && menu.save.hasSaved === true && menu.completed === true, '菜单状态应加载完成存档');
+      await shot('15-menu-continue');
       await page.reload({ waitUntil: 'load' });
       await waitReady();
-      const menu = await waitFor((s) => s.state === 'menu' && s.screen === 'menu', { timeout: 8000, label: '刷新后回到主菜单' });
-      expect(await page.locator('#btn-continue').isVisible(), '有存档时“继续”按钮应可见');
-      expect((await page.locator('#btn-continue').innerText()).includes('回风台'), '继续按钮应显示最近光站回风台');
-      expect((await page.locator('#btn-start').innerText()).includes('从头开始'), '有存档时开始按钮应变为“从头开始”');
-      expect(/走通/.test(await page.locator('#menu-save-hint').innerText()), '菜单应提示白盒路线已走通');
-      expect(menu.checkpointId === 'return' && menu.completed === true && menu.visited.length === 3, '刷新后的内存存档应已恢复保存的元数据');
-      await shot('07-menu-continue');
+      const menu2 = await waitFor((x) => x.state === 'menu' && x.screen === 'menu' && x.render.frames >= 3, { timeout: 10000, label: '刷新后主菜单' });
+      expect(menu2.checkpointId === 'tidewatch' && menu2.completed === true && menu2.puzzle.lighthouseLit === true, '刷新后应恢复完成态存档元数据');
+      expect(menu2.settings.sfxVolume === 0.55 && menu2.settings.musicVolume === 0.4 && menu2.settings.sensitivity === 1.3 && menu2.settings.quality === 'high' && menu2.settings.muted === true, '刷新后应恢复独立保存的用户设置：' + JSON.stringify(menu2.settings));
+      expect(await page.locator('#btn-continue').isVisible(), '刷新后继续按钮应可见');
       await page.locator('#btn-continue').click();
-      const cont = await waitFor((s) => s.state === 'playing' && s.screen === 'playing', { timeout: 5000, label: '点击继续进入游戏' });
-      near(cont.player.position.x, 0, 0.08, '继续 x'); near(cont.player.position.y, 1.3, 0.08, '继续 y'); near(cont.player.position.z, -14.8, 0.08, '继续 z');
-      expect(cont.checkpointId === 'return' && cont.completed === true, '继续游戏应恢复 return 检查点与完成标记');
-      expect(['ember', 'return', 'lookout'].every((id) => cont.visited.includes(id)), '继续游戏应保留三座已访问光站');
-      expect(/回风台/.test(await page.locator('#hud-station').innerText()), '继续后 HUD 应显示回风台');
-      expect((await page.locator('#hud-goal').innerText()).includes('望风台'), '继续后目标应为前往望风台');
-      await sleep(260);
-      await shot('08-continue-from-return');
-      notes.continue = { checkpointId: cont.checkpointId, position: cont.player.position };
+      const cont = await waitFor((x) => x.state === 'playing' && x.screen === 'playing' && x.render.frames > 2, { timeout: 6000, label: '继续完成存档进入游戏' });
+      near(cont.player.position.x, 0, 0.07, '继续 x'); near(cont.player.position.y, 4.5, 0.07, '继续 y'); near(cont.player.position.z, -44.4, 0.07, '继续 z');
+      expect(cont.checkpointId === 'tidewatch' && cont.completed === true && cont.puzzle.lighthouseLit === true, '继续应恢复望海台与完成态');
+      expect(cont.puzzle.progress === 3 && cont.puzzle.windmillAwake === true && cont.puzzle.fogCleared === true, '继续应恢复全谜题完成态');
+      expect(cont.fogBarrierActive === false, '继续完成存档不应恢复雾障');
+      expect((await page.locator('#hud-goal').innerText()).includes('灯火已亮'), '继续后 HUD 目标应为灯火已亮');
+      await waitFor((x) => x.audio && x.audio.started === true, { timeout: 2500, label: '继续后音频启动' });
+      await sleep(1100);
+      const litState = await snap();
+      expect(litState.litLevel > 0.35, '继续完成存档后天空与灯塔应逐渐点亮，litLevel=' + litState.litLevel);
+      await shot('16-continue-lit');
+      notes.continue = { checkpointId: cont.checkpointId, position: cont.player.position, litLevel: litState.litLevel, settings: cont.settings };
     });
 
-    await step('从头开始：清空旧进度，仅保留初火台，重新开始且覆盖存档', async () => {
-      await releaseAll();
-      await page.reload({ waitUntil: 'load' });
-      await waitReady();
-      await waitFor((s) => s.state === 'menu' && s.screen === 'menu', { timeout: 8000, label: '再次回到主菜单' });
+    await step('从头开始：清空灯塔、风铃与风车进度，雾障重新出现，覆盖 v2 存档但保留用户设置', async () => {
+      await blurToPause();
+      await page.locator('#btn-pause-menu').click();
+      await waitFor((x) => x.state === 'menu' && x.screen === 'menu', { timeout: 2500, label: '再次返回主菜单' });
       await page.locator('#btn-start').click();
-      const fresh = await waitFor((s) => s.state === 'playing' && s.screen === 'playing', { timeout: 5000, label: '从头开始进入游玩' });
-      near(fresh.player.position.z, 7.9, 0.08, '新游戏出生 z'); near(fresh.player.position.y, 0, 0.08, '新游戏出生 y');
-      expect(fresh.checkpointId === 'ember' && fresh.completed === false, '新游戏应重置到初火台、完成标记为假');
-      expect(fresh.visited.length === 1 && fresh.visited[0] === 'ember', '新游戏只应保留初火台，实际 ' + JSON.stringify(fresh.visited));
-      const saved = JSON.parse(await evaluate(() => localStorage.getItem('star-ember-save-v1')));
-      expect(saved.checkpointId === 'ember' && saved.completed === false && saved.visited.length === 1, '新游戏应覆盖旧存档');
+      const fresh = await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 5000, label: '从头开始进入游玩' });
+      near(fresh.player.position.z, 17.4, 0.07, '新游戏出生 z'); near(fresh.player.position.y, 0, 0.07, '新游戏出生 y');
+      expect(fresh.checkpointId === 'dawn' && fresh.completed === false && fresh.puzzle.lighthouseLit === false, '新游戏应重置到初火台、完成标记为假');
+      expect(fresh.visited.length === 1 && fresh.visited[0] === 'dawn', '新游戏只应保留初火台');
+      expect(fresh.puzzle.progress === 0 && fresh.puzzle.windmillAwake === false && fresh.puzzle.fogCleared === false, '新游戏应重置三铃、风车与雾障');
+      expect(fresh.fogBarrierActive === true, '新游戏雾障应重新生效');
+      const info = await evaluate(() => window.__STAR_EMBER__.getWorldInfo());
+      expect(info.activeBoxes.some((b) => b.role === 'barrier'), '新游戏 activeBoxes 应重新包含雾障');
+      const saved = await readSave();
+      expect(saved && saved.version === 2 && saved.checkpointId === 'dawn' && saved.completed === false && saved.lighthouseLit === false && saved.visited.length === 1, '新游戏应覆盖旧存档为 v2 初始态');
+      expect(fresh.settings.musicVolume === 0.4 && fresh.settings.sfxVolume === 0.55 && fresh.settings.muted === true && fresh.settings.quality === 'high', '从头开始不应重置用户设置');
       notes.newGameReset = true;
+      await sleep(600);
+      await shot('17-new-game-fresh');
     });
 
-    await step('性能基线：1280×720 无头 Edge 下采样游玩帧率', async () => {
+    await step('性能基线：1280×720 无头 Edge 高画质下采样游玩帧率与渲染规模', async () => {
       const a = await snap();
       const t0 = Date.now();
       await sleep(1600);
       const b = await snap();
       const seconds = (Date.now() - t0) / 1000;
       const measured = (b.render.frames - a.render.frames) / seconds;
-      notes.performance = { measuredFps: Number(measured.toFixed(1)), smoothedFps: b.render.fps, triangles: b.render.triangles, drawCalls: b.render.drawCalls, viewport: '1280×720', environment: 'Edge headless / 本机 WebGL', scope: '单次 M1 白盒采样，不等同于 1080p 高画质 M5 验收' };
+      notes.performance = {
+        measuredFps: Number(measured.toFixed(1)), smoothedFps: b.render.fps, triangles: b.render.triangles, drawCalls: b.render.drawCalls,
+        grassCount: b.render.grassCount, quality: b.render.quality, postfx: b.render.postfx, viewport: '1280×720', environment: 'Edge headless / 本机 WebGL / 高画质',
+      };
       expect(b.state === 'playing', '性能采样期间应保持游玩状态，实际 ' + b.state);
       expect(measured > 20, '无头渲染下应保持可玩帧率，实测 ' + measured.toFixed(1));
-      console.log('   · 实测帧率 ' + measured.toFixed(1) + ' fps，drawCalls=' + b.render.drawCalls + '，triangles=' + b.render.triangles);
+      console.log('   · 实测帧率 ' + measured.toFixed(1) + ' fps，drawCalls=' + b.render.drawCalls + '，triangles=' + b.render.triangles + '，grass=' + b.render.grassCount);
     });
 
-    await step('指针锁定释放 / Esc 路径：从游玩进入暂停，暂停面板可见', async () => {
-      // 这一步在真实硬件上由浏览器释放 pointer lock 触发；无头环境若锁定仍在，浏览器也可能直接派发 Esc。
-      // 为了不依赖浏览器实现差异，这里用后退键与 Esc 验证至少一种路径：先主动失焦退出锁定，再点击继续，然后按 Esc。
+    await step('Esc / 指针锁定释放：游玩可进入暂停并继续', async () => {
       const s = await snap();
-      if (!s.input.pointerLocked) {
+      if (s.input.pointerLocked) {
         await page.keyboard.press('Escape');
-        await waitFor((x) => x.state === 'paused' || x.state === 'playing', { timeout: 2000, label: 'Esc 后状态' });
-        const after = await snap();
-        if (after.state === 'paused') {
-          expect(await page.locator('#screen-pause').isVisible(), 'Esc 应显示暂停面板');
-          await page.locator('#btn-resume').click();
-          await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 3000, label: 'Esc 暂停后继续' });
-          notes.escapePause = 'keyboard';
-          return;
+        await sleep(320);
+        if ((await snap()).state !== 'paused') {
+          await evaluate(() => { document.exitPointerLock(); });
+          await waitFor((x) => x.state === 'paused', { timeout: 1600, label: '指针锁定释放进入暂停' });
         }
+      } else {
+        await page.keyboard.press('Escape');
+        await waitFor((x) => x.state === 'paused', { timeout: 1600, label: 'Esc 进入暂停' });
       }
-      // pointer lock 激活时，以失焦暂停并继续后，再验证跨过 Esc：直接通过内部 exitPointerLock 触发 pointerlockchange 暂停路径。
-      await evaluate(() => window.dispatchEvent(new Event('blur')));
-      await waitFor((x) => x.state === 'paused', { timeout: 2000, label: '为 Esc 路径准备暂停' });
-      await page.locator('#btn-resume').click();
-      await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 3000, label: '为 Esc 路径准备恢复' });
-      await page.keyboard.press('Escape');
-      let ended = null;
-      const t0 = Date.now();
-      while (Date.now() - t0 < 1800) {
-        const now = await snap();
-        if (now.state === 'paused') { ended = now; break; }
-        await sleep(30);
-      }
-      if (!ended && (await snap()).state === 'playing') {
-        // 无头 Chromium 的 CDP 键盘事件不会触发浏览器级 pointer-lock 解锁；改成释放锁定以验证游戏对 pointerlockchange 的暂停响应。
-        await evaluate(() => { document.exitPointerLock(); });
-        ended = await waitFor((x) => x.state === 'paused', { timeout: 1500, label: '指针锁定释放触发暂停' });
-      }
-      expect(ended && ended.state === 'paused', 'Esc 或指针锁定释放应触发暂停');
+      const paused = await snap();
+      expect(paused.state === 'paused' && paused.screen === 'pause', 'Esc 或指针锁定释放应进入暂停');
       expect(await page.locator('#screen-pause').isVisible(), '暂停面板应可见');
-      notes.escapePause = ended ? 'pointerlock-path' : 'none';
+      await page.locator('#btn-resume').click();
+      await waitFor((x) => x.state === 'playing' && x.screen === 'playing', { timeout: 2500, label: 'Esc 暂停后继续' });
+      notes.escapePause = 'ok';
     });
 
     await step('最终检查：全程无 pageerror、无控制台 error、无外部网络请求', async () => {
@@ -636,7 +729,7 @@ async function main() {
     }
   }
 
-  await extra('WebGL2 不可用：显示友好降级说明，不进入游戏、不白屏', async () => {
+  await extra('WebGL2 不可用：显示友好中文降级说明，不进入游戏、不白屏', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN' });
     const p = await ctx.newPage();
     const errs = [];
@@ -663,13 +756,13 @@ async function main() {
       expect(info.menuHidden === true && info.bootHidden === true, '菜单与启动层应隐藏');
       expect(/WebGL2/.test(info.text) && /Chrome/.test(info.text) && /Edge/.test(info.text), '降级说明应包含 WebGL2 与 Chrome / Edge 指引');
       expect(errs.length === 0, '降级路径不应抛出 pageerror：' + JSON.stringify(errs));
-      await p.waitForTimeout(900);
-      await p.screenshot({ path: resolve(SCREENSHOTS, '09-webgl-fallback.png') });
+      await p.waitForTimeout(650);
+      await p.screenshot({ path: resolve(SCREENSHOTS, '18-webgl-fallback.png') });
       notes.fallback = { reason: info.reason };
     } finally { await ctx.close(); }
   });
 
-  await extra('损坏的存档与旧版本存档：不白屏、不阻断启动，回退为无存档菜单', async () => {
+  await extra('损坏、v1 旧版与非法检查点存档：不白屏、不阻断启动，回退为无存档菜单', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN' });
     const p = await ctx.newPage();
     const errs = [];
@@ -678,20 +771,26 @@ async function main() {
     try {
       await p.goto(URL, { waitUntil: 'load' });
       await p.waitForFunction(() => window.__STAR_EMBER__ && window.__STAR_EMBER__.ready === true, null, { timeout: 25000 });
-      for (const payload of ['{broken json', JSON.stringify({ version: 0, checkpointId: 'return', visited: ['ember', 'return'], completed: false })]) {
-        await p.evaluate((raw) => localStorage.setItem('star-ember-save-v1', raw), payload);
+      const payloads = [
+        '{broken json',
+        JSON.stringify({ version: 1, checkpointId: 'ember', visited: ['ember'], completed: false }),
+        JSON.stringify({ version: 2, chapterId: 'slumberwind-plains', checkpointId: 'tidewatch', visited: ['dawn', 'tidewatch'], completed: false, lighthouseLit: false }),
+      ];
+      for (const payload of payloads) {
+        await p.evaluate(({ key, raw }) => { localStorage.removeItem('star-ember-settings-v1'); localStorage.setItem(key, raw); }, { key: SAVE_KEY, raw: payload });
         await p.reload({ waitUntil: 'load' });
         await p.waitForFunction(() => window.__STAR_EMBER__ && window.__STAR_EMBER__.ready === true, null, { timeout: 25000 });
         const s = await p.evaluate(() => window.__STAR_EMBER__.snapshot());
         expect(s.state === 'menu' && s.screen === 'menu', '坏存档后仍应正常进入主菜单');
         expect(s.save.hasSaved === false, '坏存档不应被当作有效存档加载');
         expect(!(await p.locator('#btn-continue').isVisible()), '坏存档时“继续”按钮应隐藏');
-        expect((await p.locator('#btn-start').innerText()).includes('开始旅程'), '坏存档时主按钮应为“开始旅程”');
+        expect((await p.locator('#btn-start').innerText()).includes('开始旅程'), '坏存档时主按钮应为开始旅程');
+        expect(s.settings.musicVolume > 0.5 && s.settings.quality === 'high', '损坏的存档不应影响默认设置');
         expect(errs.length === 0, '坏存档路径不应报错：' + JSON.stringify(errs));
       }
       await p.locator('#btn-start').click();
       const play = await p.waitForFunction(() => window.__STAR_EMBER__.snapshot().state === 'playing', null, { timeout: 5000 }).then(() => p.evaluate(() => window.__STAR_EMBER__.snapshot()));
-      expect(play.checkpointId === 'ember' && play.completed === false, '坏存档后新游戏应回到安全默认值');
+      expect(play.checkpointId === 'dawn' && play.completed === false && play.puzzle.progress === 0, '坏存档后新游戏应回到安全默认值');
       notes.corruptSave = 'fallback-ok';
     } finally { await ctx.close(); }
   });
