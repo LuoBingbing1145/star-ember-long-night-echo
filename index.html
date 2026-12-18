@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#081120" />
+  <meta name="description" content="《星烬：长夜回响》M1 核心手感白盒：在深靛暮色与浮空遗迹之间，体验行走、跳跃与滑翔。" />
+  <title>《星烬：长夜回响》｜M1 核心手感白盒</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" tabindex="-1" aria-label="浮空遗迹实时三维场景"></canvas>
+
+    <!-- ───────────── 游戏内 HUD ───────────── -->
+    <div id="hud" class="hud" hidden>
+      <!-- 光羽渐变仓库（只被引用，不直接显示） -->
+      <svg class="svg-library" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="feather-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff6dd"/>
+            <stop offset="0.46" stop-color="#ffd492"/>
+            <stop offset="1" stop-color="#ee9e54"/>
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div class="hud__vignette" aria-hidden="true"></div>
+
+      <header class="hud__status">
+        <div class="hud__vital">
+          <span class="hud__caption">光羽</span>
+          <div id="hud-feathers" class="feathers" role="img" aria-label="光羽 3 / 3">
+            <svg class="feather active" viewBox="0 0 32 40" aria-hidden="true" focusable="false">
+              <path class="feather__vane" d="M23 2.8C14.5 7.4 6.6 16.8 7.3 26.4c.4 5.4 5.1 8.4 9.9 7.2 6.6-1.7 10.8-10 10.2-17.6C27 10.6 24.7 5.8 23 2.8Z"/>
+              <path class="feather__shaft" d="M12.3 39c.8-6.6 2.8-13.2 6.6-19.9 2.4-4.3 3.7-9.6 4.1-16"/>
+              <path class="feather__barb" d="M13.5 31.2c-2.3-2-4.1-4.4-5.1-7M15.7 25.6c-3.1-2.5-4.9-5.4-5.8-8.4M18.6 19.5c-2.9-2.7-4.4-5.7-4.7-8.7M20.8 13.4c-1.8-2.1-3-4.5-3.6-6.8M14.6 27.2c3.6-1.4 7.6-3.8 10.4-6.8M18.2 20.8c2.8-1.8 5.4-4.3 7.6-7"/>
+            </svg>
+            <svg class="feather active" viewBox="0 0 32 40" aria-hidden="true" focusable="false">
+              <path class="feather__vane" d="M23 2.8C14.5 7.4 6.6 16.8 7.3 26.4c.4 5.4 5.1 8.4 9.9 7.2 6.6-1.7 10.8-10 10.2-17.6C27 10.6 24.7 5.8 23 2.8Z"/>
+              <path class="feather__shaft" d="M12.3 39c.8-6.6 2.8-13.2 6.6-19.9 2.4-4.3 3.7-9.6 4.1-16"/>
+              <path class="feather__barb" d="M13.5 31.2c-2.3-2-4.1-4.4-5.1-7M15.7 25.6c-3.1-2.5-4.9-5.4-5.8-8.4M18.6 19.5c-2.9-2.7-4.4-5.7-4.7-8.7M20.8 13.4c-1.8-2.1-3-4.5-3.6-6.8M14.6 27.2c3.6-1.4 7.6-3.8 10.4-6.8M18.2 20.8c2.8-1.8 5.4-4.3 7.6-7"/>
+            </svg>
+            <svg class="feather active" viewBox="0 0 32 40" aria-hidden="true" focusable="false">
+              <path class="feather__vane" d="M23 2.8C14.5 7.4 6.6 16.8 7.3 26.4c.4 5.4 5.1 8.4 9.9 7.2 6.6-1.7 10.8-10 10.2-17.6C27 10.6 24.7 5.8 23 2.8Z"/>
+              <path class="feather__shaft" d="M12.3 39c.8-6.6 2.8-13.2 6.6-19.9 2.4-4.3 3.7-9.6 4.1-16"/>
+              <path class="feather__barb" d="M13.5 31.2c-2.3-2-4.1-4.4-5.1-7M15.7 25.6c-3.1-2.5-4.9-5.4-5.8-8.4M18.6 19.5c-2.9-2.7-4.4-5.7-4.7-8.7M20.8 13.4c-1.8-2.1-3-4.5-3.6-6.8M14.6 27.2c3.6-1.4 7.6-3.8 10.4-6.8M18.2 20.8c2.8-1.8 5.4-4.3 7.6-7"/>
+            </svg>
+          </div>
+          <span id="hud-feather-count" class="hud__count" aria-hidden="true">3 / 3</span>
+        </div>
+        <p id="hud-station" class="hud__station">最近光站 · 初火台</p>
+      </header>
+
+      <div class="hud__objective">
+        <p id="hud-goal" class="hud__goal">在白盒遗迹上，找回行走、跳跃与滑翔的节奏</p>
+      </div>
+
+      <ul class="hud__keys" aria-label="操作提示">
+        <li><kbd>WASD</kbd><span>移动</span></li>
+        <li><kbd>鼠标</kbd><span>环视</span></li>
+        <li><kbd>空格</kbd><span>跳跃 / 按住滑翔</span></li>
+        <li><kbd>R</kbd><span>回站</span></li>
+        <li><kbd>Esc</kbd><span>暂停</span></li>
+      </ul>
+
+      <div id="pointer-hint" class="pointer-hint" hidden>
+        <svg class="pointer-hint__mouse" viewBox="0 0 16 22" aria-hidden="true" focusable="false">
+          <rect x="1.5" y="1.5" width="13" height="19" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M8 2v5.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <circle cx="8" cy="5.6" r="1.2" fill="currentColor"/>
+        </svg>
+        <span>点击画面锁定鼠标 · 也可按住右键拖动环视</span>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" data-tone="default">
+        <span class="toast__glyph" aria-hidden="true"></span>
+        <span class="toast__text"></span>
+      </div>
+    </div>
+
+    <!-- 坠落与回站的深夜色淡入淡出遮罩 -->
+    <div id="fade" aria-hidden="true"></div>
+
+    <!-- ───────────── 主菜单 ───────────── -->
+    <section id="screen-menu" class="screen screen--menu" aria-labelledby="game-title">
+      <div class="menu__veil" aria-hidden="true"></div>
+
+      <div class="menu__main">
+        <header class="menu__header">
+          <p class="menu__eyebrow">
+            <span class="star-mark" aria-hidden="true"></span>
+            <span>微光纪行</span>
+            <span class="menu__eyebrow-rule" aria-hidden="true"></span>
+            <span class="menu__eyebrow-latin" lang="en">LONG NIGHT ECHO · 00</span>
+          </p>
+
+          <h1 id="game-title" class="game-title" aria-label="《星烬：长夜回响》">
+            <span class="game-title__primary"><span class="game-title__mark game-title__mark--open">《</span>星烬<span class="game-title__colon">：</span></span>
+            <span class="game-title__echo">
+              <span class="game-title__rule" aria-hidden="true"></span>
+              <span class="game-title__echo-text">长夜回响</span>
+              <span class="game-title__mark game-title__mark--close">》</span>
+            </span>
+          </h1>
+
+          <p class="edition">第一版 · M1 核心手感白盒</p>
+          <p class="tagline">在浮空遗迹上，学会像一缕风那样行走、跃起、滑翔。</p>
+        </header>
+
+        <div class="menu__actions">
+          <button id="btn-start" class="btn btn--primary" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M10 1.4c.9 5.1 2.6 7 8.4 8.6-5.8 1.6-7.5 3.5-8.4 8.6-.9-5.1-2.6-7-8.4-8.6C7.4 8.4 9.1 6.5 10 1.4Z" fill="currentColor"/>
+            </svg>
+            <span class="btn__label">开始旅程</span>
+            <svg class="btn__arrow" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
+              <path d="M1 6h20.4M16.6 1.2 21.4 6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <button id="btn-continue" class="btn btn--ghost" type="button" hidden>
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M10 1.8c.9 5 2.6 6.8 8.2 8.2-5.6 1.4-7.3 3.2-8.2 8.2-.9-5-2.6-6.8-8.2-8.2C7.4 8.6 9.1 6.8 10 1.8Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              <circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+            </svg>
+            <span class="btn__label">继续旅程</span>
+            <svg class="btn__arrow" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
+              <path d="M1 6h20.4M16.6 1.2 21.4 6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <p id="menu-save-hint" class="menu__hint">尚无旅程记录 · 从初火台启程</p>
+        </div>
+      </div>
+
+      <aside class="menu__guide" aria-labelledby="guide-title">
+        <div class="guide__head">
+          <h2 id="guide-title" class="guide__title">行路须知</h2>
+          <span class="guide__index" lang="en">GUIDE · 01</span>
+        </div>
+        <ul class="guide__list">
+          <li>
+            <span class="guide__keys guide__keys--wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+            <span class="guide__desc">移动</span>
+          </li>
+          <li>
+            <span class="guide__keys"><kbd>鼠标</kbd></span>
+            <span class="guide__desc">环视</span>
+          </li>
+          <li>
+            <span class="guide__keys"><kbd>空格</kbd></span>
+            <span class="guide__desc">跳跃 / 空中按住滑翔</span>
+          </li>
+          <li>
+            <span class="guide__keys"><kbd>R</kbd></span>
+            <span class="guide__desc">回到最近光站</span>
+          </li>
+          <li>
+            <span class="guide__keys"><kbd>Esc</kbd></span>
+            <span class="guide__desc">暂停</span>
+          </li>
+        </ul>
+      </aside>
+
+      <footer class="menu__footer">
+        <span class="menu__footer-line" aria-hidden="true"></span>
+        <span>M1 · 核心手感白盒 · v0.1.0</span>
+      </footer>
+    </section>
+
+    <!-- ───────────── 暂停 ───────────── -->
+    <section id="screen-pause" class="screen screen--pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="pause-panel">
+        <div class="pause__sigil" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width=".8"/>
+            <circle cx="32" cy="32" r="23" fill="none" stroke="currentColor" stroke-opacity=".34" stroke-width=".8" stroke-dasharray="1 5" stroke-linecap="round"/>
+            <path d="M32 12c2 15 4.8 17.8 20 20-15.2 2.2-18 5-20 20-2-15-4.8-17.8-20-20 15.2-2.2 18-5 20-20Z" fill="currentColor"/>
+            <circle cx="32" cy="32" r="2.6" fill="#fff7e6"/>
+          </svg>
+        </div>
+        <p class="eyebrow eyebrow--center pause__eyebrow">PAUSE · 长夜暂歇</p>
+        <h2 id="pause-title" class="pause__title">暂停</h2>
+        <p id="pause-reason" class="pause__reason"></p>
+        <div class="pause__rule" aria-hidden="true"><span class="star-mark"></span></div>
+        <div class="pause__actions">
+          <button id="btn-resume" class="btn btn--primary" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M10 1.4c.9 5.1 2.6 7 8.4 8.6-5.8 1.6-7.5 3.5-8.4 8.6-.9-5.1-2.6-7-8.4-8.6C7.4 8.4 9.1 6.5 10 1.4Z" fill="currentColor"/>
+            </svg>
+            <span class="btn__label">继续游戏</span>
+            <svg class="btn__arrow" viewBox="0 0 24 12" aria-hidden="true" focusable="false">
+              <path d="M1 6h20.4M16.6 1.2 21.4 6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="btn-return" class="btn btn--ghost" type="button">
+            <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M4.8 5.1 1.6 8.3l3.2 3.2M2 8.3h8.6a4.3 4.3 0 0 1 0 8.6H6.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn__label">回到最近光站</span>
+          </button>
+        </div>
+        <p class="pause__tips"><kbd>Esc</kbd> 或点击继续恢复；<kbd>R</kbd> 可在游玩中直接回站</p>
+      </div>
+    </section>
+
+    <!-- ───────────── WebGL2 不可用 ───────────── -->
+    <section id="webgl-fallback" class="screen screen--fallback" role="alert" aria-labelledby="fallback-title" hidden>
+      <div class="fallback__panel">
+        <svg class="fallback__crest" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width=".8"/>
+          <circle cx="48" cy="48" r="33" fill="none" stroke="currentColor" stroke-opacity=".32" stroke-width=".8" stroke-dasharray="2 7" stroke-linecap="round"/>
+          <path d="M8 63c11-5 23-6 34-4M54 59c12-3 23-2 34 4" fill="none" stroke="currentColor" stroke-opacity=".26" stroke-width=".8" stroke-linecap="round"/>
+          <path d="M48 20c2.4 16.2 8.4 22.5 25 25-16.6 2.5-22.6 8.8-25 25-2.4-16.2-8.4-22.5-25-25 16.6-2.5 22.6-8.8 25-25Z" fill="currentColor" fill-opacity=".9"/>
+          <path d="M71 21c.5 3.2 1.7 4.4 5 5-3.3.6-4.5 1.8-5 5-.5-3.2-1.7-4.4-5-5 3.3-.6 4.5-1.8 5-5Z" fill="currentColor" fill-opacity=".5"/>
+        </svg>
+        <p class="eyebrow eyebrow--center fallback__eyebrow">WEBGL2 · 星火未明</p>
+        <h2 id="fallback-title" class="fallback__title">夜色暂未亮起</h2>
+        <p class="fallback__lead">当前浏览器未能启用 WebGL2，因此暂时无法呈现实时 3D 场景。</p>
+        <p class="fallback__advice">建议使用桌面版 <strong>Chrome</strong> 或 <strong>Edge</strong>，并在浏览器设置中开启<strong>硬件加速</strong>，然后重启浏览器并重新打开本页面。</p>
+        <ol class="fallback__steps">
+          <li>将桌面版 Chrome / Edge 更新到较新的版本。</li>
+          <li>在浏览器设置中搜索“硬件加速”，开启后重新启动浏览器。</li>
+          <li>若仍无效，请更新显卡驱动，或换一台支持 WebGL2 的设备再试。</li>
+        </ol>
+        <div id="fallback-detail-box" class="fallback__detail" hidden>
+          <p class="fallback__detail-label">排查细节</p>
+          <span id="fallback-detail"></span>
+        </div>
+        <p class="fallback__note">M1 · 核心手感白盒 · v0.1.0</p>
+      </div>
+    </section>
+
+    <!-- ───────────── 启动唤醒 ───────────── -->
+    <section id="boot-screen" class="screen screen--boot" role="status" aria-live="polite">
+      <div class="boot__stars" aria-hidden="true"></div>
+      <div class="boot__content">
+        <div class="boot__sigil" aria-hidden="true">
+          <svg viewBox="0 0 220 220" focusable="false">
+            <defs>
+              <radialGradient id="boot-halo" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#ffd28f" stop-opacity=".26"/>
+                <stop offset="46%" stop-color="#ffbf78" stop-opacity=".10"/>
+                <stop offset="100%" stop-color="#ffbf78" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="boot-star-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff8e8"/>
+                <stop offset="42%" stop-color="#ffd595"/>
+                <stop offset="100%" stop-color="#f09a52"/>
+              </linearGradient>
+              <filter id="boot-star-soft" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+            <circle cx="110" cy="110" r="104" fill="url(#boot-halo)"/>
+            <g class="boot-sigil__orbit">
+              <circle cx="110" cy="110" r="92" fill="none" stroke="#ffc77a" stroke-opacity=".26" stroke-width=".8"/>
+              <circle cx="110" cy="110" r="83" fill="none" stroke="#c6d4ee" stroke-opacity=".24" stroke-width=".8" stroke-dasharray="1.5 8.5" stroke-linecap="round"/>
+              <path d="M110 11v7M209 110h-7M110 209v-7M11 110h7" fill="none" stroke="#ffc77a" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/>
+              <circle cx="110" cy="18" r="2.4" fill="#ffdc9f"/>
+            </g>
+            <g class="boot-sigil__orbit boot-sigil__orbit--slow">
+              <ellipse cx="110" cy="110" rx="100" ry="38" transform="rotate(-24 110 110)" fill="none" stroke="#ffc77a" stroke-opacity=".3" stroke-width=".8" stroke-dasharray="2 7" stroke-linecap="round"/>
+              <circle cx="157" cy="57" r="2.8" fill="#ffdc9f"/>
+              <circle cx="157" cy="57" r="8" fill="#ffc77a" fill-opacity=".13"/>
+              <path d="M110 35a75 75 0 0 1 75 75" fill="none" stroke="#8ea3c7" stroke-opacity=".42" stroke-width=".9" stroke-linecap="round"/>
+              <circle cx="58" cy="74" r="4.5" fill="none" stroke="#a9bbdb" stroke-opacity=".5" stroke-width=".8"/>
+              <circle cx="58" cy="74" r="1.4" fill="#d7e1f7"/>
+            </g>
+            <g class="boot-sigil__star" filter="url(#boot-star-soft)">
+              <path d="M110 40c4.4 50 17 62.5 68 70-51 7.5-63.6 20-68 70-4.4-50-17-62.5-68-70 51-7.5 63.6-20 68-70Z" fill="url(#boot-star-grad)"/>
+              <circle cx="110" cy="110" r="7" fill="#fffaf0" fill-opacity=".92"/>
+            </g>
+            <path d="M110 1v6M110 213v6M1 110h6M213 110h6" fill="none" stroke="#ffc77a" stroke-opacity=".4" stroke-width=".8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="boot__brand">星烬：长夜回响</p>
+        <p class="boot__prompt">正在唤醒星火<span class="boot__dots" aria-hidden="true">…</span></p>
+        <div class="boot__meter" aria-hidden="true"><span></span></div>
+        <p id="boot-error" class="boot__error" role="alert" hidden></p>
+      </div>
+      <p class="boot__edition">M1 · 核心手感白盒 · v0.1.0</p>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
