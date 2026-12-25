@@ -120,6 +120,7 @@ pnpm test        # 先单元测试，再端到端验收（E2E 需先 pnpm build�
 |---|---|
 | [设计基线](docs/product/design-baseline.md) | 现行设计参考：世界观、三章叙事、规则、视听、技术边界、M0–M5 原始定义与 M5 完整版验收清单 |
 | [产品愿景与益智教育设计框架](docs/product/vision-and-learning.md) | **新写（v0.1.1 草案）**：正能量、益智、挑战、趣味、寓教于乐的设计原则、机制工具箱、章节设想、学习目标与评估方法；已确认教育侧重（思维方法为主、科学原理为辅）与目标人群（青少年及以上），其余开放项待评审；文中的设想均未立项 |
+| [C-02 第二章「镜湖回廊」规则原型](docs/product/chapter-02-mirror-lake-prototype.md) | **新写（v0.1 草案，2026-12-25 交付待评审）**：C-02 的规则规格、4 关逐级谜题、可解性验证与待验证假设/试玩问题清单；独立纯逻辑原型见 [prototypes/mirror-lake/](prototypes/mirror-lake/README.md)，不接入正式游戏、未改版本号 |
 | [当前代码结构说明](docs/engineering/code-overview.md) | 当前代码现状：文件地图、启动/构建、状态机、控制器/相机/碰撞、关卡与章节规则、画面/音频/界面、存档设置格式、测试与调试钩子 |
 | [工程可维护性与技术路线计划](docs/engineering/maintainability-roadmap.md) | **新写（v0.1 计划）**：现状评估、三阶段工程计划与验收、明确不做的事、网页上限与 Three.js 选型判断、引擎切换门槛 |
 | [未来计划 · 路线图](docs/planning/roadmap.md) | **新写**：从工程护栏、内容数据化与第二章原型到 M3/M4/M5 的长期路线、阶段出口与关键决策门 |
@@ -138,7 +139,7 @@ pnpm test        # 先单元测试，再端到端验收（E2E 需先 pnpm build�
 - M5 的 Chrome + Edge 双浏览器完整验收与 1080p 高画质性能验收；
 - 正向价值观内容、益智/挑战机制与“寓教于乐”的守夜人手记、提示阶梯、守夜灯辅助等目前只是 [产品愿景与益智教育设计框架](docs/product/vision-and-learning.md) 与 [未来工作](docs/planning/backlog.md) 中的**设想或待评审项**，尚未实现。
 
-**下一步建议**（详见 [未来计划](docs/planning/roadmap.md) 与 [未来工作](docs/planning/backlog.md)）：先做工程护栏（类型与静态检查、持续集成、拆分大文件、连续通关基线），再做内容数据化与第二章「镜湖回廊」益智机制原型及小样本试玩；通过决策门后再进入 M3 完整内容（第二、三章、双结局、残片等）。技术选型上建议保持 Three.js + Vite，不更换底层框架，理由与切换门槛见 [工程可维护性与技术路线计划](docs/engineering/maintainability-roadmap.md)。
+**下一步建议**（详见 [未来计划](docs/planning/roadmap.md) 与 [未来工作](docs/planning/backlog.md)）：先做工程护栏（类型与静态检查、持续集成、拆分大文件、连续通关基线），再做内容数据化与小样本试玩；第二章「镜湖回廊」的规则规格、四关递进谜题与独立纯逻辑原型（C-02）已交付待评审（[规则原型](docs/product/chapter-02-mirror-lake-prototype.md)），可据此推进 C-04 试玩方案与 C-05 提示规范；通过决策门后再进入 M3 完整内容（第二、三章、双结局、残片等）。技术选型上建议保持 Three.js + Vite，不更换底层框架，理由与切换门槛见 [工程可维护性与技术路线计划](docs/engineering/maintainability-roadmap.md)。
 
 ## 调试与验收钩子（摘要）
 
