@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>镜湖回廊 · C-02 试玩灰盒</title>
+  <style>/*__STYLES__*/</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">C-02 独立试玩灰盒 · 非正式画面 · 不联网、不上传</p>
+        <h1>镜湖回廊 <span>试玩灰盒</span></h1>
+      </div>
+      <nav id="levelNav" class="level-dots" aria-label="关卡进度"></nav>
+    </header>
+
+    <section id="intro" class="intro card" aria-labelledby="introTitle">
+      <p class="eyebrow">约 10–15 分钟 · 第 2 章规则原型</p>
+      <h2 id="introTitle">看倒影，转日晷镜，叫醒两盏灯</h2>
+      <p class="lede">这是《星烬：长夜回响》第二章「镜湖回廊」的 2D 试玩灰盒，不是正式游戏画面，也不会保存或上传任何记录。</p>
+      <div class="intro-grid">
+        <div class="intro-step"><span class="step-no">1</span><p><strong>先看水面倒影。</strong>它映出：按当前镜子朝向，回响会沿哪条花链走、会走到哪里。</p></div>
+        <div class="intro-step"><span class="step-no">2</span><p><strong>转日晷镜。</strong>点它，或按数字键 1 / 2。镜子一转，水面的倒影也会跟着改道。</p></div>
+        <div class="intro-step"><span class="step-no">3</span><p><strong>让两盏灯应和。</strong>点源灯或按 E 共鸣：回响必须<em>先点亮月牙灯，再点亮满月灯</em>，光桥才会升起。</p></div>
+      </div>
+      <p class="intro-note">灰盒省去了行走和镜头：点击目标就等于“走到它旁边按 E”。请边玩边把想法说出来——卡住时可以用右侧的提示按钮；想试试先预测，可以遮住水面倒影。</p>
+      <p class="fineprint">隐私：本页不联网、不写入浏览器存储、不上传任何记录；刷新即清空。主持人只用匿名编号记录观察与简短原话。</p>
+      <button type="button" class="primary big" id="startBtn" data-action="start">开始试玩</button>
+    </section>
+
+    <main id="game" class="game" hidden>
+      <section class="stage-wrap card" aria-label="谜题与水面倒影">
+        <div class="scene-title">
+          <span>水面之上 · 回响花链</span>
+          <span id="sceneMeta" class="scene-meta">倒影预演 · 随镜向更新</span>
+        </div>
+        <div id="boardColumn" class="board-column">
+          <div id="board" class="board" role="group" aria-label="回响花链棋盘：点击源灯共鸣，点击日晷镜旋转"></div>
+          <div class="waterline" aria-hidden="true"><span>水 面</span></div>
+          <div id="reflection" class="reflection">
+            <span class="reflection-caption">倒影预演</span>
+            <svg id="reflectionSvg" aria-hidden="true" focusable="false"></svg>
+            <div id="reflectionMask" class="reflection-mask" hidden>
+              <span>倒影已遮住</span>
+              <small>先在心里预测：光会往哪里走？再点右侧「显示水面倒影」核对。</small>
+            </div>
+          </div>
+        </div>
+        <p class="scene-footnote">水面倒影只显示几何光路：光“到达”一盏灯，不代表那盏灯会接应、点亮。</p>
+      </section>
+
+      <aside class="side">
+        <section class="card levelcard" aria-labelledby="levelTitle">
+          <p class="eyebrow">当前关卡</p>
+          <h2 id="levelTitle">第 1 / 4 关 · 初响</h2>
+          <p id="goalText" class="goal">让月牙灯先亮，再让满月灯亮，光桥就会升起。</p>
+          <p class="order-label">灯序</p>
+          <div id="lightOrder" class="light-order" aria-live="polite"></div>
+        </section>
+
+        <section id="feedback" class="card feedback neutral" role="status" aria-live="polite" aria-atomic="true">
+          <p id="feedbackText">第 1 关「初响」：先看场景与倒影，再决定要不要共鸣。</p>
+        </section>
+
+        <section class="card controls" aria-label="操作">
+          <div id="mirrorButtons" class="mirror-buttons"></div>
+          <div class="action-row">
+            <button type="button" id="strikeBtn" class="primary" data-action="strike">共鸣源灯 <kbd>E</kbd></button>
+            <button type="button" id="resetBtn" class="ghost-btn" data-action="reset">重来本关 <kbd>R</kbd></button>
+          </div>
+          <button type="button" id="nextBtn" class="primary next-btn" data-action="next" hidden>进入下一关 →</button>
+        </section>
+
+        <section class="card hints" aria-labelledby="hintsTitle">
+          <h3 id="hintsTitle">线索与提示</h3>
+          <p id="clueText" class="clue"></p>
+          <div id="hintOutput" class="hint-output"></div>
+          <div class="hint-actions">
+            <button type="button" id="whisperBtn" class="ghost-btn" data-action="whisper">听一句低语</button>
+            <button type="button" id="explicitBtn" class="ghost-btn" data-action="explicit">给我更明确的提示</button>
+          </div>
+          <button type="button" id="hideReflectionBtn" class="link-btn" data-action="toggle-reflection" aria-pressed="false">遮住水面倒影（先预测）</button>
+          <p class="hint-note">想不出来再点提示；这不会影响你的试玩，只是主持人会在记录里注明用了哪一级。</p>
+        </section>
+      </aside>
+    </main>
+
+    <section id="summary" class="card summary" hidden aria-labelledby="summaryTitle">
+      <p class="eyebrow">试玩结束 · 记录只在本页</p>
+      <h2 id="summaryTitle">四关都完成了</h2>
+      <p class="lede">谢谢你试玩。这只是 C-02 的独立灰盒，不是正式第二章；下面的记录不会保存或上传。</p>
+      <div class="summary-table-wrap">
+        <table class="summary-table">
+          <thead>
+            <tr><th scope="col">关卡</th><th scope="col">结果</th><th scope="col">用时</th><th scope="col">转镜</th><th scope="col">共鸣</th><th scope="col">重置</th><th scope="col">请求的提示</th></tr>
+          </thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+      <p id="summaryTotal" class="summary-total"></p>
+      <details class="summary-text">
+        <summary>主持人记录文本（可复制）</summary>
+        <pre id="summaryText"></pre>
+      </details>
+      <button type="button" class="primary" id="restartBtn" data-action="restart">重新试玩</button>
+    </section>
+
+    <footer class="foot">
+      <span>镜湖回廊 · C-02 试玩灰盒 v0.1</span>
+      <span>独立原型，不接入正式游戏；规则与数据取自 prototypes/mirror-lake。</span>
+    </footer>
+  </div>
+  <script>/*__SCRIPT__*/</script>
+</body>
+</html>

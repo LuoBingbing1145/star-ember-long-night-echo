@@ -2,7 +2,7 @@
 
 > 对应工作包 **C-02**（第二阶段 · **评审附条件通过，2026-12-25；可进入试玩准备，不是 G-01 通过**）。完整规则规格、谜题说明、验证记录与试玩问题清单见 [docs/product/chapter-02-mirror-lake-prototype.md](../../docs/product/chapter-02-mirror-lake-prototype.md)；评审决定与条件见 [C-02 设计评审记录](../../docs/decisions/c02-mirror-lake-review.md)。
 >
-> **独立原型，不接入正式游戏：** 本目录不导入 `src/`，不被 `index.html`、Vite 或正式 `pnpm test` 引用，也不修改 `package.json`、正式测试或发布产物。评审附条件通过后只进入试玩准备（纸面测试页 → 独立灰盒）；是否接入、如何接入由 E-08 等正式工作包另行排期。
+> **独立原型，不接入正式游戏：** 本目录不导入 `src/`，不被 `index.html`、Vite 或正式 `pnpm test` 引用，也不修改 `package.json`、正式测试或发布产物。评审附条件通过后按简化口径进入试玩准备（一页提示/反馈卡 → [独立灰盒](greybox/README.md) → 一轮 3–5 人信号试玩）；是否接入、如何接入由 E-08 等正式工作包另行排期。
 
 ## 能验证什么
 
@@ -19,6 +19,15 @@ node --test prototypes/mirror-lake/test/mirror-lake.test.mjs
 ```
 
 Node 要求与仓库根一致：`^20.19.0 || >=22.12.0`。最近一次记录：**2026-12-25，Node v24.22.3 / Windows，14 / 14 通过**（约 70 ms）。若 `node` 不在 PATH，使用你的 Node 可执行文件完整路径即可。
+
+## 试玩灰盒（2026-12-25 已交付）
+
+按评审记录 D4 的简化口径，一页提示/反馈卡 + 独立单文件灰盒已交付，可直接双击 [greybox/index.html](greybox/index.html) 试玩（不联网、不保存、不接入正式游戏）：
+
+- 四关、点击/键盘转镜与共鸣、R 重来本关、实时水面倒影、三类反馈与“未应”徽标、三档提示、“遮住水面倒影（先预测）”、只在内存的观察计数与总结页主持人记录文本；
+- 使用说明与范围见 [greybox/README.md](greybox/README.md)，一页主持卡见 [greybox/TRIAL_KIT.md](greybox/TRIAL_KIT.md)；
+- 构建：`node prototypes/mirror-lake/greybox/build.mjs`；冒烟：`node prototypes/mirror-lake/greybox/smoke.mjs`（Playwright-core + Edge；2026-12-25 四关通关，0 页面错误、0 外部请求）。
+- 仍未做真人试玩；灰盒是 2D，不验证 3D 镜头/行走/美术与正式时长。
 
 ## 四关一览
 
@@ -86,5 +95,5 @@ console.log(analysis.shortestPlans[0].actions);      // 一条最短操作序列
 - 原型是 2D 单方向格子模型：不涵盖 3D 场景布局、滑翔、平台跳跃、镜头、互动距离与真实倒影渲染。
 - 未实现 UI、音频、正式输入绑定、正式存档和 `R`/读档 E2E；会话重置只演示纯逻辑不变量。
 - 待验证假设（H1–H8）与试玩问题清单见 [规则规格 7](../../docs/product/chapter-02-mirror-lake-prototype.md)；属 C-02 交付，供 C-04 / C-05 使用，不是试玩结论，也不代表 G-01 通过。
-- 评审结论为**附条件通过、可进入试玩准备**（2026-12-25，见 [设计评审记录](../../docs/decisions/c02-mirror-lake-review.md)）：先纸面测试页（含各镜向倒影图，覆盖 H1/H2/H3/H5/H7），再独立灰盒（覆盖 H4/H6/H8）；试玩载体不接入正式游戏。
+- 评审结论为**附条件通过、可进入试玩准备**（2026-12-25，见 [设计评审记录](../../docs/decisions/c02-mirror-lake-review.md) D4）：按确认的简化口径，一页提示/反馈卡随 [独立灰盒](greybox/README.md)（四关通关冒烟通过、0 页面错误、0 外部请求）内置，下一步是一轮 3–5 人信号试玩；2D 灰盒不能验证 3D 镜头/行走/美术与正式时长。试玩载体不接入正式游戏。
 - 正式接入前还需 R-01 余项、C-04、C-05、G-01 以及 E-07/E-08/E-09 等前置按正式排期推进；本目录不参与构建，不进入 `release/index.html`。

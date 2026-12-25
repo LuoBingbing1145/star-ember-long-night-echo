@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>镜湖回廊 · C-02 试玩灰盒</title>
+  <style>:root {
+  --bg0: #090d1b;
+  --bg1: #111a33;
+  --panel: #151d3b;
+  --panel-2: #1a2346;
+  --line: rgba(158, 182, 232, 0.22);
+  --line-soft: rgba(158, 182, 232, 0.12);
+  --ink: #eef3ff;
+  --muted: #aab9db;
+  --dim: #7d8cb1;
+  --gold: #ffd995;
+  --gold-strong: #ffe9b8;
+  --cyan: #9fe6ff;
+  --rose: #ffc2c8;
+  --ok: #b6f0c9;
+  --radius: 18px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg0); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(1100px 520px at 18% -10%, rgba(83, 100, 195, 0.32), transparent 62%),
+    radial-gradient(900px 500px at 100% 0%, rgba(45, 125, 154, 0.22), transparent 60%),
+    linear-gradient(180deg, #0c1124 0%, #090d1b 70%);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
+h1, h2, h3, p { margin-top: 0; }
+h1 {
+  margin: 0;
+  font-family: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #fbf3df;
+}
+h1 span { margin-left: 0.42em; font-size: 0.46em; color: var(--gold); letter-spacing: 0.1em; font-weight: 500; }
+h2 { margin: 0 0 8px; font-family: "Songti SC", "STSong", "SimSun", serif; font-size: 22px; font-weight: 600; color: #fcf4e3; letter-spacing: 0.02em; }
+h3 { margin: 0 0 8px; font-size: 15px; color: var(--gold-strong); letter-spacing: 0.04em; }
+.eyebrow { margin: 0 0 5px; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+.page { max-width: 1180px; margin: 0 auto; padding: 22px 20px 26px; }
+.topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-bottom: 18px; }
+.level-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.level-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--line-soft); background: rgba(18, 25, 50, 0.55);
+  color: var(--dim); font-size: 12px; white-space: nowrap;
+}
+.level-chip .chip-no { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(158, 182, 232, 0.12); font-size: 11px; }
+.level-chip.current { color: var(--ink); border-color: rgba(255, 217, 149, 0.6); background: rgba(68, 57, 32, 0.42); }
+.level-chip.current .chip-no { background: var(--gold); color: #22190a; font-weight: 700; }
+.level-chip.done { color: var(--ok); border-color: rgba(182, 240, 201, 0.3); }
+.level-chip.done .chip-no { background: rgba(182, 240, 201, 0.22); color: var(--ok); }
+
+.card {
+  background: linear-gradient(158deg, rgba(29, 39, 78, 0.86), rgba(14, 20, 44, 0.9));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.22);
+}
+
+.intro { max-width: 860px; margin: 26px auto 0; padding: 26px 30px 28px; }
+.intro h2 { font-size: clamp(25px, 3vw, 34px); margin-bottom: 12px; }
+.lede { color: #d6def5; font-size: 15.5px; max-width: 72ch; }
+.intro-grid { display: grid; gap: 10px; margin: 20px 0 18px; }
+.intro-step { display: flex; align-items: flex-start; gap: 12px; background: rgba(7, 12, 30, 0.32); border: 1px solid var(--line-soft); border-radius: 12px; padding: 10px 12px; }
+.intro-step p { margin: 0; color: #dbe3f6; }
+.intro-step em { font-style: normal; color: var(--gold-strong); font-weight: 600; }
+.step-no { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 217, 149, 0.18); color: var(--gold-strong); font-weight: 700; font-size: 13px; margin-top: 1px; }
+.intro-note { color: var(--muted); font-size: 13.5px; }
+.fineprint { color: var(--dim); font-size: 12px; line-height: 1.65; margin: 12px 0 16px; }
+
+.primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 16px; border: 1px solid rgba(255, 225, 165, 0.62); border-radius: 11px;
+  background: linear-gradient(180deg, #ffdf9e, #e6b568); color: #231a0c; font-weight: 700; font-size: 14px; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(160, 110, 35, 0.2);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.primary:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.primary:disabled { cursor: default; opacity: 0.48; filter: saturate(0.6); box-shadow: none; }
+.primary.big { padding: 12px 24px; font-size: 16px; border-radius: 13px; }
+.primary.next-btn { width: 100%; margin-top: 10px; }
+.ghost-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(19, 27, 54, 0.68); color: var(--ink); font-size: 13px; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ghost-btn:hover:not(:disabled) { border-color: rgba(255, 217, 149, 0.55); background: rgba(32, 43, 80, 0.8); }
+.ghost-btn:disabled { opacity: 0.45; cursor: default; }
+.link-btn { appearance: none; background: none; border: 0; padding: 2px 0; color: var(--cyan); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn[aria-pressed="true"] { color: var(--gold-strong); }
+button:focus-visible, summary:focus-visible { outline: 3px solid #fff6d9; outline-offset: 3px; border-radius: 8px; }
+kbd { display: inline-block; padding: 0 5px; border: 1px solid rgba(30, 20, 5, 0.35); border-radius: 5px; background: rgba(50, 33, 8, 0.12); font: 600 11px/1.5 "Consolas", "Menlo", monospace; color: inherit; }
+.ghost-btn kbd { border-color: var(--line); background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+
+.game { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(330px, 0.88fr); gap: 18px; align-items: start; }
+.stage-wrap { padding: 16px 18px 18px; min-height: 480px; }
+.scene-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; letter-spacing: 0.07em; }
+.scene-meta { color: var(--cyan); letter-spacing: 0.03em; }
+.board-column { --cell: clamp(38px, 5vw, 56px); width: max-content; max-width: 100%; margin: 10px auto 0; }
+.board { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); justify-content: center; }
+.cell { display: block; width: var(--cell); height: var(--cell); padding: 3px; border: 0; background: transparent; color: var(--ink); font: inherit; appearance: none; }
+.cell .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; height: 100%; border: 1px solid transparent; border-radius: 12px; }
+.cell.empty .tile { background: rgba(255, 255, 255, 0.015); border-color: rgba(158, 182, 232, 0.055); }
+.cell.flower .tile { background: radial-gradient(circle at 50% 50%, rgba(132, 176, 255, 0.3), rgba(78, 118, 214, 0.1) 55%, transparent 72%); }
+.flower-dot { display: block; width: 0.22em; height: 0.22em; border-radius: 50%; background: rgba(185, 214, 255, 0.8); box-shadow: 0 0 8px rgba(130, 190, 255, 0.55); }
+.cell.interactive { cursor: pointer; }
+.cell.interactive .tile { border-color: rgba(255, 217, 149, 0.4); background: linear-gradient(155deg, rgba(66, 62, 88, 0.52), rgba(24, 33, 68, 0.76)); transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+.cell.interactive:hover:not(:disabled) .tile { transform: translateY(-2px); border-color: var(--gold); background: linear-gradient(155deg, rgba(86, 74, 86, 0.64), rgba(29, 39, 78, 0.8)); }
+.cell.interactive:active:not(:disabled) .tile { transform: translateY(0); }
+.cell.interactive:focus-visible { outline: none; }
+.cell.interactive:focus-visible .tile { outline: 3px solid #fff6d9; outline-offset: 2px; }
+.cell.interactive:disabled { cursor: default; opacity: 0.7; }
+.cell .glyph { display: block; font-size: 1.5em; line-height: 1; font-weight: 600; }
+.cell .tag { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; line-height: 1.25; color: var(--muted); letter-spacing: 0.02em; }
+.cell.source .glyph { color: var(--gold-strong); font-size: 1.55em; text-shadow: 0 0 16px rgba(255, 208, 120, 0.6); }
+.cell.source .tag { color: var(--gold-strong); }
+.cell.mirror .glyph { color: #fdf0cf; font: 700 1.45em/1 "Consolas", "Menlo", monospace; }
+.cell.mirror .tag { color: #e7d9b7; }
+.cell.light .tile { background: rgba(255, 217, 149, 0.055); border-color: rgba(255, 217, 149, 0.25); }
+.cell.light .glyph { color: #b9c7e8; font-size: 1.5em; }
+.cell.light .tag { color: #c3cfea; }
+.cell.light.lit .tile { background: radial-gradient(circle at 50% 42%, rgba(255, 223, 154, 0.45), rgba(255, 184, 95, 0.15) 62%, transparent 95%); border-color: rgba(255, 224, 160, 0.85); box-shadow: 0 0 24px rgba(255, 198, 105, 0.25), inset 0 0 14px rgba(255, 222, 160, 0.16); }
+.cell.light.lit .glyph { color: #fff0b8; text-shadow: 0 0 14px rgba(255, 210, 120, 0.9); }
+.cell.light.lit .tag { color: #ffe9b8; }
+.cell.light.refused .tile { border-color: rgba(255, 178, 195, 0.85); animation: gb-nudge 0.34s ease; }
+.cell.light .badge { position: absolute; top: -5px; right: -5px; padding: 0 4px; min-width: 18px; text-align: center; border-radius: 999px; border: 1px solid var(--line); background: #1b2548; color: var(--muted); font-size: 9px; line-height: 15px; font-weight: 600; white-space: nowrap; }
+.cell.light.lit .badge { background: #4c3c1e; border-color: rgba(255, 224, 160, 0.65); color: #ffe6ab; }
+.cell.light.refused .badge { background: #4a2634; border-color: rgba(255, 186, 201, 0.7); color: #ffd2d9; }
+@keyframes gb-nudge { 0%, 100% { transform: translateX(0); } 28% { transform: translateX(-2px); } 62% { transform: translateX(2px); } }
+
+.waterline { position: relative; display: flex; align-items: center; justify-content: center; height: 24px; color: #a5c8e8; font-size: 10px; letter-spacing: 0.28em; }
+.waterline::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(150, 223, 255, 0.7) 20%, rgba(150, 223, 255, 0.7) 80%, transparent); }
+.waterline span { position: relative; padding: 0 10px; background: #111936; letter-spacing: 0.24em; }
+.reflection { position: relative; height: calc(var(--cell) * var(--rows)); overflow: hidden; border-radius: 0 0 16px 16px; background: linear-gradient(180deg, rgba(92, 143, 200, 0.14), rgba(8, 14, 34, 0.55)); }
+.reflection::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(160, 222, 255, 0.035) 0 1px, transparent 1px 12px); pointer-events: none; }
+.reflection-caption { position: absolute; left: 8px; top: 6px; z-index: 2; font-size: 10px; color: rgba(179, 223, 255, 0.7); letter-spacing: 0.08em; pointer-events: none; }
+.reflection svg { position: relative; display: block; width: 100%; height: 100%; }
+.reflection-mask { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px; text-align: center; color: #d4e2fb; background: repeating-linear-gradient(135deg, rgba(26, 38, 73, 0.95) 0 10px, rgba(17, 27, 55, 0.95) 10px 20px); }
+.reflection-mask span { font-size: 14px; letter-spacing: 0.12em; color: var(--cyan); }
+.reflection-mask small { max-width: 30em; font-size: 12px; color: var(--muted); }
+.gb-flower-ghost { fill: rgba(153, 190, 255, 0.25); }
+.gb-light-ghost circle { fill: rgba(148, 177, 229, 0.07); stroke: rgba(167, 204, 255, 0.36); stroke-width: 0.035; stroke-dasharray: 0.08 0.07; }
+.gb-light-ghost text { fill: rgba(186, 208, 240, 0.52); font-size: 0.36px; text-anchor: middle; dominant-baseline: central; font-family: Georgia, "Noto Serif CJK SC", serif; }
+.gb-light-ghost.lit circle { fill: rgba(255, 208, 128, 0.26); stroke: rgba(255, 226, 162, 0.88); stroke-dasharray: none; }
+.gb-light-ghost.lit text { fill: #ffe8ad; }
+.gb-path-glow { fill: none; stroke: rgba(121, 214, 255, 0.25); stroke-width: 0.3; stroke-linecap: round; stroke-linejoin: round; }
+.gb-path { fill: none; stroke: #a8e9ff; stroke-width: 0.085; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(118, 214, 255, 0.5)); }
+.gb-stop { fill: none; stroke: #c8edff; stroke-width: 0.07; stroke-linecap: round; opacity: 0.9; }
+.scene-footnote { margin: 12px 0 0; text-align: center; color: var(--dim); font-size: 11.5px; line-height: 1.6; }
+
+.side { display: grid; gap: 12px; }
+.side .card { padding: 14px 16px; }
+.levelcard h2 { font-size: 20px; margin-bottom: 4px; }
+.goal { margin: 0 0 10px; color: #d2dcf3; font-size: 13.5px; }
+.order-label { margin: 0 0 5px; color: var(--dim); font-size: 11px; letter-spacing: 0.12em; }
+.light-order { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.order-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-soft); background: rgba(8, 13, 31, 0.32); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.order-pill.lit { border-color: rgba(255, 221, 153, 0.62); background: rgba(255, 205, 120, 0.12); color: var(--gold-strong); }
+.order-arrow { color: var(--dim); font-size: 11px; }
+.feedback { min-height: 70px; border-left: 3px solid var(--line); }
+.feedback p { margin: 0; }
+.feedback.neutral { border-left-color: var(--line); color: #cfd7ed; }
+.feedback.solved { border-left-color: var(--gold); background: linear-gradient(158deg, rgba(74, 59, 34, 0.6), rgba(20, 23, 40, 0.9)); color: #fff0cd; }
+.feedback.progress { border-left-color: var(--cyan); color: #d4f1ff; }
+.feedback.wrong-order { border-left-color: var(--rose); color: #ffe0e3; }
+.feedback.incomplete { border-left-color: var(--muted); color: #dce5f8; }
+.mirror-buttons { display: grid; gap: 7px; margin-bottom: 9px; }
+.mirror-btn { width: 100%; text-align: left; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(9, 15, 36, 0.42); color: var(--ink); font-size: 13px; cursor: pointer; }
+.mirror-btn:hover:not(:disabled) { border-color: rgba(255, 217, 149, 0.6); background: rgba(32, 43, 80, 0.7); }
+.mirror-btn:disabled { opacity: 0.5; cursor: default; }
+.no-mirror { margin: 0 0 8px; padding: 8px 10px; color: var(--dim); font-size: 12.5px; border: 1px dashed var(--line-soft); border-radius: 10px; }
+.action-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.action-row .primary { flex: 1 1 130px; }
+.action-row .ghost-btn { flex: 0 0 auto; }
+.hints h3 { margin-bottom: 8px; }
+.clue { margin: 0 0 9px; color: #cdd8ef; font-size: 13px; }
+.hint-output { display: grid; gap: 6px; margin-bottom: 9px; }
+.hint-line { margin: 0; padding: 7px 9px; border-radius: 9px; background: rgba(9, 15, 36, 0.38); border: 1px solid var(--line-soft); font-size: 12.5px; color: #d9e4fa; }
+.hint-line b { color: var(--gold-strong); font-weight: 600; }
+.hint-placeholder { margin: 0 0 8px; font-size: 12px; color: var(--dim); }
+.hint-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
+.hint-actions .ghost-btn { font-size: 12px; padding: 6px 9px; }
+.hint-note { margin: 6px 0 0; color: var(--dim); font-size: 11.5px; line-height: 1.6; }
+
+.summary { max-width: 900px; margin: 24px auto 0; padding: 26px 28px; }
+.summary h2 { font-size: 28px; }
+.summary-table-wrap { overflow-x: auto; margin: 16px 0 10px; }
+.summary-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
+.summary-table th, .summary-table td { padding: 8px 9px; border-bottom: 1px solid var(--line-soft); text-align: left; white-space: nowrap; }
+.summary-table th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.summary-table td:first-child { color: var(--gold-strong); }
+.summary-total { margin: 8px 0 10px; color: var(--muted); font-size: 12.5px; }
+.summary-text { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; }
+.summary-text summary { cursor: pointer; color: var(--cyan); }
+.summary-text pre { margin: 8px 0 0; padding: 10px 12px; background: rgba(6, 10, 24, 0.6); border: 1px solid var(--line-soft); border-radius: 10px; color: #d9e4fa; white-space: pre-wrap; font-size: 12px; line-height: 1.65; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 20px; color: var(--dim); font-size: 11.5px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 980px) {
+  .game { grid-template-columns: minmax(0, 1fr); }
+  .stage-wrap { padding: 14px; }
+  .board-column { --cell: clamp(32px, 8.4vw, 52px); }
+  .side { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+  .side .levelcard { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .page { padding: 14px 10px 20px; }
+  .card { border-radius: 14px; }
+  .intro { padding: 18px 16px; }
+  .cell .tag { font-size: 9px; }
+  .cell .glyph { font-size: 1.25em; }
+  .cell.mirror .glyph { font-size: 1.25em; }
+  .level-chip { padding: 4px 8px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">C-02 独立试玩灰盒 · 非正式画面 · 不联网、不上传</p>
+        <h1>镜湖回廊 <span>试玩灰盒</span></h1>
+      </div>
+      <nav id="levelNav" class="level-dots" aria-label="关卡进度"></nav>
+    </header>
+
+    <section id="intro" class="intro card" aria-labelledby="introTitle">
+      <p class="eyebrow">约 10–15 分钟 · 第 2 章规则原型</p>
+      <h2 id="introTitle">看倒影，转日晷镜，叫醒两盏灯</h2>
+      <p class="lede">这是《星烬：长夜回响》第二章「镜湖回廊」的 2D 试玩灰盒，不是正式游戏画面，也不会保存或上传任何记录。</p>
+      <div class="intro-grid">
+        <div class="intro-step"><span class="step-no">1</span><p><strong>先看水面倒影。</strong>它映出：按当前镜子朝向，回响会沿哪条花链走、会走到哪里。</p></div>
+        <div class="intro-step"><span class="step-no">2</span><p><strong>转日晷镜。</strong>点它，或按数字键 1 / 2。镜子一转，水面的倒影也会跟着改道。</p></div>
+        <div class="intro-step"><span class="step-no">3</span><p><strong>让两盏灯应和。</strong>点源灯或按 E 共鸣：回响必须<em>先点亮月牙灯，再点亮满月灯</em>，光桥才会升起。</p></div>
+      </div>
+      <p class="intro-note">灰盒省去了行走和镜头：点击目标就等于“走到它旁边按 E”。请边玩边把想法说出来——卡住时可以用右侧的提示按钮；想试试先预测，可以遮住水面倒影。</p>
+      <p class="fineprint">隐私：本页不联网、不写入浏览器存储、不上传任何记录；刷新即清空。主持人只用匿名编号记录观察与简短原话。</p>
+      <button type="button" class="primary big" id="startBtn" data-action="start">开始试玩</button>
+    </section>
+
+    <main id="game" class="game" hidden>
+      <section class="stage-wrap card" aria-label="谜题与水面倒影">
+        <div class="scene-title">
+          <span>水面之上 · 回响花链</span>
+          <span id="sceneMeta" class="scene-meta">倒影预演 · 随镜向更新</span>
+        </div>
+        <div id="boardColumn" class="board-column">
+          <div id="board" class="board" role="group" aria-label="回响花链棋盘：点击源灯共鸣，点击日晷镜旋转"></div>
+          <div class="waterline" aria-hidden="true"><span>水 面</span></div>
+          <div id="reflection" class="reflection">
+            <span class="reflection-caption">倒影预演</span>
+            <svg id="reflectionSvg" aria-hidden="true" focusable="false"></svg>
+            <div id="reflectionMask" class="reflection-mask" hidden>
+              <span>倒影已遮住</span>
+              <small>先在心里预测：光会往哪里走？再点右侧「显示水面倒影」核对。</small>
+            </div>
+          </div>
+        </div>
+        <p class="scene-footnote">水面倒影只显示几何光路：光“到达”一盏灯，不代表那盏灯会接应、点亮。</p>
+      </section>
+
+      <aside class="side">
+        <section class="card levelcard" aria-labelledby="levelTitle">
+          <p class="eyebrow">当前关卡</p>
+          <h2 id="levelTitle">第 1 / 4 关 · 初响</h2>
+          <p id="goalText" class="goal">让月牙灯先亮，再让满月灯亮，光桥就会升起。</p>
+          <p class="order-label">灯序</p>
+          <div id="lightOrder" class="light-order" aria-live="polite"></div>
+        </section>
+
+        <section id="feedback" class="card feedback neutral" role="status" aria-live="polite" aria-atomic="true">
+          <p id="feedbackText">第 1 关「初响」：先看场景与倒影，再决定要不要共鸣。</p>
+        </section>
+
+        <section class="card controls" aria-label="操作">
+          <div id="mirrorButtons" class="mirror-buttons"></div>
+          <div class="action-row">
+            <button type="button" id="strikeBtn" class="primary" data-action="strike">共鸣源灯 <kbd>E</kbd></button>
+            <button type="button" id="resetBtn" class="ghost-btn" data-action="reset">重来本关 <kbd>R</kbd></button>
+          </div>
+          <button type="button" id="nextBtn" class="primary next-btn" data-action="next" hidden>进入下一关 →</button>
+        </section>
+
+        <section class="card hints" aria-labelledby="hintsTitle">
+          <h3 id="hintsTitle">线索与提示</h3>
+          <p id="clueText" class="clue"></p>
+          <div id="hintOutput" class="hint-output"></div>
+          <div class="hint-actions">
+            <button type="button" id="whisperBtn" class="ghost-btn" data-action="whisper">听一句低语</button>
+            <button type="button" id="explicitBtn" class="ghost-btn" data-action="explicit">给我更明确的提示</button>
+          </div>
+          <button type="button" id="hideReflectionBtn" class="link-btn" data-action="toggle-reflection" aria-pressed="false">遮住水面倒影（先预测）</button>
+          <p class="hint-note">想不出来再点提示；这不会影响你的试玩，只是主持人会在记录里注明用了哪一级。</p>
+        </section>
+      </aside>
+    </main>
+
+    <section id="summary" class="card summary" hidden aria-labelledby="summaryTitle">
+      <p class="eyebrow">试玩结束 · 记录只在本页</p>
+      <h2 id="summaryTitle">四关都完成了</h2>
+      <p class="lede">谢谢你试玩。这只是 C-02 的独立灰盒，不是正式第二章；下面的记录不会保存或上传。</p>
+      <div class="summary-table-wrap">
+        <table class="summary-table">
+          <thead>
+            <tr><th scope="col">关卡</th><th scope="col">结果</th><th scope="col">用时</th><th scope="col">转镜</th><th scope="col">共鸣</th><th scope="col">重置</th><th scope="col">请求的提示</th></tr>
+          </thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+      <p id="summaryTotal" class="summary-total"></p>
+      <details class="summary-text">
+        <summary>主持人记录文本（可复制）</summary>
+        <pre id="summaryText"></pre>
+      </details>
+      <button type="button" class="primary" id="restartBtn" data-action="restart">重新试玩</button>
+    </section>
+
+    <footer class="foot">
+      <span>镜湖回廊 · C-02 试玩灰盒 v0.1</span>
+      <span>独立原型，不接入正式游戏；规则与数据取自 prototypes/mirror-lake。</span>
+    </footer>
+  </div>
+  <script>(() => {
+'use strict';
+// ===== prototypes/mirror-lake/src/rules.js =====
+/**
+ * C-02「镜湖回廊」独立纯逻辑原型 —— 规则内核。
+ *
+ * 本目录不属于正式游戏运行时：不导入 src/、DOM、Three.js 或浏览器 API。
+ * 坐标约定：x 向右、y 向下，取整格坐标。
+ * - flowers 为回响花链的可传播格集合；日晷镜与湖心双灯也必须位于花链上。
+ * - 一次共鸣从源灯出发；进入灯火格不改变传播方向。
+ * - 日晷镜只有两种朝向（/ 与反斜杠），每次旋转翻转一次（等价于转 90°）。
+ */
+
+const MIRROR_ORIENTATIONS = Object.freeze(['/', '\\']);
+
+const DIRECTIONS = Object.freeze({
+  N: Object.freeze({ dx: 0, dy: -1 }),
+  E: Object.freeze({ dx: 1, dy: 0 }),
+  S: Object.freeze({ dx: 0, dy: 1 }),
+  W: Object.freeze({ dx: -1, dy: 0 }),
+});
+
+// 屏幕坐标下的斜镜反射表（y 向下）。
+const REFLECTIONS = Object.freeze({
+  '/': Object.freeze({ N: 'E', E: 'N', S: 'W', W: 'S' }),
+  '\\': Object.freeze({ N: 'W', W: 'N', S: 'E', E: 'S' }),
+});
+
+function cellKey(x, y) {
+  return x + ',' + y;
+}
+
+/** 将日晷镜翻到另一个朝向；非法输入返回 null。 */
+function flipOrientation(orientation) {
+  if (orientation === '/') return '\\';
+  if (orientation === '\\') return '/';
+  return null;
+}
+
+/** 方向 direction 射入朝向为 orientation 的日晷镜后折向哪个方向；非法输入返回 null。 */
+function reflectDirection(direction, orientation) {
+  const table = REFLECTIONS[orientation];
+  if (!table) return null;
+  return table[direction] ?? null;
+}
+
+/**
+ * 校验一关谜题数据；通过返回 true，失败抛出带中文原因与谜题 id 的错误。
+ * 只校验结构不变量，不负责证明可解（可解性由 solver 穷举验证）。
+ */
+function validatePuzzle(puzzle) {
+  if (!puzzle || typeof puzzle !== 'object') {
+    throw new Error('谜题数据无效：不是对象');
+  }
+  const errors = [];
+  const fail = (message) => errors.push(message);
+  const isInt = (value) => Number.isInteger(value);
+  const width = puzzle.width;
+  const height = puzzle.height;
+  if (!isInt(width) || width <= 0) fail('width 必须为正整数');
+  if (!isInt(height) || height <= 0) fail('height 必须为正整数');
+  const inside = (cell) => Boolean(cell) && isInt(cell.x) && isInt(cell.y)
+    && cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height;
+
+  if (!puzzle.id) fail('缺少 id');
+  if (!puzzle.title) fail('缺少 title');
+  if (!inside(puzzle.source)) fail('source 坐标越界或缺失');
+  if (!DIRECTIONS[puzzle.source?.direction]) fail('source.direction 必须为 N/E/S/W');
+
+  const flowerCells = Array.isArray(puzzle.flowers) ? puzzle.flowers : [];
+  if (!Array.isArray(puzzle.flowers)) fail('flowers 必须为数组');
+  else if (flowerCells.length === 0) fail('flowers 不能为空');
+  const flowers = new Set();
+  for (const cell of flowerCells) {
+    if (!Array.isArray(cell) || cell.length !== 2 || !isInt(cell[0]) || !isInt(cell[1])) {
+      fail('flowers 的每一格必须为 [x, y] 整数坐标');
+      continue;
+    }
+    if (cell[0] < 0 || cell[1] < 0 || cell[0] >= width || cell[1] >= height) fail('flowers 中有越界格');
+    flowers.add(cellKey(cell[0], cell[1]));
+  }
+
+  const mirrorIds = new Set();
+  const mirrorCells = new Set();
+  const mirrors = Array.isArray(puzzle.mirrors) ? puzzle.mirrors : [];
+  if (!Array.isArray(puzzle.mirrors)) fail('mirrors 必须为数组（无镜时写 []）');
+  for (const mirror of mirrors) {
+    if (!mirror || typeof mirror !== 'object' || Array.isArray(mirror)) {
+      fail('mirrors 的每一项必须为对象');
+      continue;
+    }
+    if (!mirror.id) fail('日晷镜缺少 id');
+    if (mirrorIds.has(mirror.id)) fail('日晷镜 id 重复：' + mirror.id);
+    mirrorIds.add(mirror.id);
+    if (!inside(mirror)) fail('日晷镜 ' + mirror.id + ' 坐标越界');
+    if (inside(mirror) && !flowers.has(cellKey(mirror.x, mirror.y))) fail('日晷镜 ' + mirror.id + ' 不在回响花链上');
+    if (!MIRROR_ORIENTATIONS.includes(mirror.initial)) fail('日晷镜 ' + mirror.id + ' 的 initial 必须为 / 或反斜杠');
+    const key = cellKey(mirror.x, mirror.y);
+    if (mirrorCells.has(key)) fail('两面日晷镜不能位于同一格');
+    mirrorCells.add(key);
+  }
+
+  const lights = Array.isArray(puzzle.lights) ? puzzle.lights : [];
+  const lightIds = new Set();
+  const lightCells = new Set();
+  if (!Array.isArray(puzzle.lights)) fail('lights 必须为数组');
+  if (lights.length !== 2) fail('本原型固定为湖心双灯（2 盏）');
+  for (const light of lights) {
+    if (!light || typeof light !== 'object' || Array.isArray(light)) {
+      fail('lights 的每一项必须为对象');
+      continue;
+    }
+    if (!light.id) fail('灯缺少 id');
+    if (lightIds.has(light.id)) fail('灯 id 重复：' + light.id);
+    lightIds.add(light.id);
+    if (!inside(light)) fail('灯 ' + light.id + ' 坐标越界');
+    if (inside(light) && !flowers.has(cellKey(light.x, light.y))) fail('灯 ' + light.id + ' 不在回响花链上');
+    if (mirrorCells.has(cellKey(light.x, light.y))) fail('灯 ' + light.id + ' 与日晷镜重叠');
+    const key = cellKey(light.x, light.y);
+    if (lightCells.has(key)) fail('两盏灯不能位于同一格');
+    lightCells.add(key);
+  }
+
+  const order = puzzle.requiredOrder;
+  if (!Array.isArray(order) || order.length !== lightIds.size || new Set(order).size !== order.length
+      || order.some((id) => !lightIds.has(id))) {
+    fail('requiredOrder 必须恰好包含每盏灯一次');
+  }
+  if (puzzle.source && inside(puzzle.source)) {
+    const key = cellKey(puzzle.source.x, puzzle.source.y);
+    if (mirrorCells.has(key) || lightCells.has(key)) fail('源灯不能与日晷镜或灯位于同一格');
+  }
+  if (typeof puzzle.reflectionAxisY !== 'number' || !Number.isFinite(puzzle.reflectionAxisY) || puzzle.reflectionAxisY <= 0) {
+    fail('reflectionAxisY 必须为有限正数');
+  }
+
+  if (errors.length > 0) {
+    throw new Error('谜题数据无效（' + (puzzle.id || '未命名') + '）：' + errors.join('；'));
+  }
+  return true;
+}
+
+/**
+ * 只追踪几何光路：从源灯出发，沿回响花链传播，经过日晷镜时按当前朝向反射。
+ *
+ * 返回：
+ * - path：从源灯格开始、所有进入过的花链格（含源灯、镜、灯；最后有效格）。
+ * - encounteredLights：按首次经过顺序记录的灯 id。
+ * - stopReason：out-of-bounds | left-flower-chain | loop | invalid-mirror | step-limit。
+ * - stopCell：停止位置（越界时为界外虚拟坐标；离开花链时为第一格非花链格）。
+ * - finalDirection / steps：调试用。
+ *
+ * 纯函数：不修改 puzzle、mirrorStates 或任何外部状态。
+ */
+function tracePulse(puzzle, mirrorStates = {}) {
+  const flowers = new Set(puzzle.flowers.map(([x, y]) => cellKey(x, y)));
+  const mirrorByCell = new Map(puzzle.mirrors.map((mirror) => [cellKey(mirror.x, mirror.y), mirror]));
+  const lightByCell = new Map(puzzle.lights.map((light) => [cellKey(light.x, light.y), light]));
+
+  let x = puzzle.source.x;
+  let y = puzzle.source.y;
+  let direction = puzzle.source.direction;
+  const path = [{ x, y }];
+  const encounteredLights = [];
+  const visited = new Set([cellKey(x, y) + ':' + direction]);
+  const stepLimit = puzzle.width * puzzle.height * 4 + 4;
+  let stopReason = 'step-limit';
+  let stopCell = null;
+  let steps = 0;
+
+  for (; steps < stepLimit; steps += 1) {
+    const vector = DIRECTIONS[direction];
+    const nx = x + vector.dx;
+    const ny = y + vector.dy;
+    if (nx < 0 || ny < 0 || nx >= puzzle.width || ny >= puzzle.height) {
+      stopReason = 'out-of-bounds';
+      stopCell = { x: nx, y: ny };
+      break;
+    }
+    const nextKey = cellKey(nx, ny);
+    if (!flowers.has(nextKey)) {
+      stopReason = 'left-flower-chain';
+      stopCell = { x: nx, y: ny };
+      break;
+    }
+
+    x = nx;
+    y = ny;
+    path.push({ x, y });
+
+    const mirror = mirrorByCell.get(nextKey);
+    if (mirror) {
+      const orientation = mirrorStates[mirror.id] ?? mirror.initial;
+      const reflected = reflectDirection(direction, orientation);
+      if (!reflected) {
+        stopReason = 'invalid-mirror';
+        stopCell = { x, y };
+        break;
+      }
+      direction = reflected;
+    }
+
+    const light = lightByCell.get(nextKey);
+    if (light && !encounteredLights.includes(light.id)) encounteredLights.push(light.id);
+
+    const stateKey = cellKey(x, y) + ':' + direction;
+    if (visited.has(stateKey)) {
+      stopReason = 'loop';
+      stopCell = { x, y };
+      break;
+    }
+    visited.add(stateKey);
+  }
+
+  return {
+    path,
+    encounteredLights,
+    stopReason,
+    stopCell,
+    finalDirection: direction,
+    steps,
+  };
+}
+
+/**
+ * 以当前镜向与已亮灯状态“共鸣一次”，返回本次结果但不改外部状态。
+ *
+ * 双灯规则（原型暂定，待试玩验证）：
+ * - requiredOrder 中第一盏未亮的灯是“当前应亮灯”；其他未亮灯若被提前遇到，只拒绝、不点亮。
+ * - 脉冲继续前进；同一次脉冲后面若遇到当前应亮灯，仍可点亮它。
+ * - 已亮的灯不再重复点亮；也不会因为这次脉冲而熄灭。
+ * - 结果分类：solved（全部亮）/ progress（有新增但未全亮）/
+ *   wrong-order（无新增且拒绝了未轮到新灯）/ incomplete（无新增、无拒绝）。
+ */
+function resolveStrike(puzzle, mirrorStates = {}, litLights = []) {
+  const trace = tracePulse(puzzle, mirrorStates);
+  const lit = new Set(litLights);
+  const newlyLit = [];
+  const rejected = [];
+
+  for (const lightId of trace.encounteredLights) {
+    if (lit.has(lightId)) continue;
+    const nextExpected = puzzle.requiredOrder.find((id) => !lit.has(id));
+    if (!nextExpected) break;
+    if (lightId === nextExpected) {
+      lit.add(lightId);
+      newlyLit.push(lightId);
+    } else if (!rejected.includes(lightId)) {
+      rejected.push(lightId);
+    }
+  }
+
+  const litLightsOut = puzzle.requiredOrder.filter((id) => lit.has(id));
+  let outcome = 'incomplete';
+  if (litLightsOut.length === puzzle.requiredOrder.length) outcome = 'solved';
+  else if (newlyLit.length > 0) outcome = 'progress';
+  else if (rejected.length > 0) outcome = 'wrong-order';
+
+  return {
+    outcome,
+    newlyLit,
+    rejected,
+    litLights: litLightsOut,
+    trace,
+  };
+}
+
+/**
+ * 水面倒影预演：把“按当前镜向、尚未共鸣时”真实几何光路镜像到水面。
+ * 镜像公式（屏幕坐标 y 向下）：y' = 2 * reflectionAxisY - y。
+ * 纯函数；不会点亮灯、不会写入任何状态。
+ */
+function previewReflection(puzzle, mirrorStates = {}) {
+  const trace = tracePulse(puzzle, mirrorStates);
+  const axisY = puzzle.reflectionAxisY;
+  const mirrorPoint = (point) => ({ x: point.x, y: 2 * axisY - point.y });
+  return {
+    axisY,
+    path: trace.path.map(mirrorPoint),
+    stopCell: trace.stopCell ? mirrorPoint(trace.stopCell) : null,
+    stopReason: trace.stopReason,
+  };
+}
+
+// ===== prototypes/mirror-lake/src/puzzles.js =====
+/**
+ * C-02「镜湖回廊」独立纯逻辑原型 —— 四关递进谜题数据。
+ *
+ * 这是临时原型的独立数据，不是正式关卡数据，不进入 src/ 或构建产物。
+ * 坐标系与规则见 rules.js。ASCII 初始地图由 render.js 生成并受单测核对：
+ *   .  空      ~  回响花链      S  源灯（方向见 source.direction）
+ *   A  月牙灯  B  满月灯        /、\  日晷镜初始朝向
+ *
+ * 规则类型标签：mechanics 是“截至本关累计出现的规则类型集合”，
+ * newMechanic 是相对上一关新增的规则类型；null 表示本关不新增规则类型。
+ * 新增变量：newVariable 是本关相对上一关新增的那一个玩法变量（每关恰好一个）：
+ *   m1 echo 回响传导 → m2 mirror 日晷镜转向 → m3 order 双灯顺序 → m4 two-mirror 双镜协同（第二面镜）。
+ * 注意：m4 不新增规则类型，但把日晷镜从 1 面增至 2 面（配置空间 2→4），
+ * 属于同一规则的第二实例与组合难度；2026-12-25 设计评审确认按上述变量口径记录，
+ * 认知负荷是否合适仍待试玩（H4）验证。
+ */
+
+
+/** 取一段水平或垂直、两端都包含的回响花链格（按坐标去重）。 */
+function cellsAlongRun([x1, y1], [x2, y2]) {
+  const cells = [];
+  if (x1 === x2) {
+    const from = Math.min(y1, y2);
+    const to = Math.max(y1, y2);
+    for (let y = from; y <= to; y += 1) cells.push([x1, y]);
+  } else if (y1 === y2) {
+    const from = Math.min(x1, x2);
+    const to = Math.max(x1, x2);
+    for (let x = from; x <= to; x += 1) cells.push([x, y1]);
+  } else {
+    throw new Error('回响花链的每一段必须是水平或垂直直线');
+  }
+  return cells;
+}
+
+function flowerRuns(...runs) {
+  const unique = new Map();
+  for (const run of runs) {
+    for (const [x, y] of cellsAlongRun(run[0], run[1])) unique.set(x + ',' + y, [x, y]);
+  }
+  return [...unique.values()];
+}
+
+const MOON = Object.freeze({ id: 'moon', name: '月牙灯', glyph: '☾' });
+const TIDE = Object.freeze({ id: 'tide', name: '满月灯', glyph: '●' });
+
+const PUZZLES = [
+  {
+    id: 'm1',
+    title: '初响',
+    order: 1,
+    mechanics: ['echo'],
+    newMechanic: 'echo',
+    newVariable: 'echo',
+    insight: '一次共鸣不必逐盏走近：回响会沿回响花链自己走到两盏灯前。',
+    clue: '花链从源灯一路垂到湖心；近处灯座刻着月牙，远处灯座刻着一轮满月。',
+    wardenWhisper: '别急着走过去。站在源灯旁，把第一声共鸣交给回响花。',
+    explicitHint: '走到高处的源灯旁，按 E 共鸣一次，让回响沿花链走完。',
+    successText: '回响先拂过月牙灯，再唤醒满月灯；沉在水下的光桥缓缓升起。',
+    width: 5,
+    height: 6,
+    reflectionAxisY: 6,
+    source: { x: 2, y: 0, direction: 'S' },
+    mirrors: [],
+    lights: [
+      { ...MOON, x: 2, y: 2 },
+      { ...TIDE, x: 2, y: 4 },
+    ],
+    requiredOrder: ['moon', 'tide'],
+    flowers: flowerRuns([[2, 1], [2, 5]]),
+    initialMap: [
+      '..S..',
+      '..~..',
+      '..A..',
+      '..~..',
+      '..B..',
+      '..~..',
+    ],
+  },
+  {
+    id: 'm2',
+    title: '折光',
+    order: 2,
+    mechanics: ['echo', 'mirror'],
+    newMechanic: 'mirror',
+    newVariable: 'mirror',
+    insight: '转一下日晷镜，回响就会换一个方向走。',
+    clue: '日晷镜斜挡在花链拐角；转动它时，水面倒影里的线也会跟着改道。',
+    wardenWhisper: '回响只肯走花铺成的路。让它先朝右，再折向两盏灯。',
+    explicitHint: '在日晷镜旁按 E，把它转成反斜杠朝向（向下入射时折向右），再回源灯共鸣一次。',
+    successText: '被折向右的回响依次拂过月牙灯与满月灯，光桥在水下醒来。',
+    width: 7,
+    height: 5,
+    reflectionAxisY: 5,
+    source: { x: 2, y: 0, direction: 'S' },
+    mirrors: [
+      { id: 'm1', x: 2, y: 4, initial: '/' },
+    ],
+    lights: [
+      { ...MOON, x: 4, y: 4 },
+      { ...TIDE, x: 6, y: 4 },
+    ],
+    requiredOrder: ['moon', 'tide'],
+    flowers: flowerRuns([[2, 1], [2, 4]], [[2, 4], [6, 4]]),
+    initialMap: [
+      '..S....',
+      '..~....',
+      '..~....',
+      '..~....',
+      '../~A~B',
+    ],
+  },
+  {
+    id: 'm3',
+    title: '先后',
+    order: 3,
+    mechanics: ['echo', 'mirror', 'order'],
+    newMechanic: 'order',
+    newVariable: 'order',
+    insight: '两盏灯有先后：先唤醒月牙灯，满月灯才肯接应。',
+    clue: '灯座上，一弯月牙的刻纹在前，一轮满月的刻纹在后；左灯座刻着月牙，右灯座刻着满月。',
+    wardenWhisper: '先去左边唤醒月牙；等它亮了，再把回响带回满月这一侧。',
+    explicitHint: '把镜子转成「/」并共鸣一次点亮月牙灯；再把镜子转回反斜杠朝向，共鸣一次点亮满月灯。',
+    successText: '月牙先亮，满月随后应和；水下的光桥托着星辉升起。',
+    width: 9,
+    height: 5,
+    reflectionAxisY: 5,
+    source: { x: 4, y: 0, direction: 'S' },
+    mirrors: [
+      { id: 'm1', x: 4, y: 3, initial: '\\' },
+    ],
+    lights: [
+      { ...MOON, x: 2, y: 3 },
+      { ...TIDE, x: 6, y: 3 },
+    ],
+    requiredOrder: ['moon', 'tide'],
+    flowers: flowerRuns([[4, 1], [4, 3]], [[1, 3], [3, 3]], [[5, 3], [7, 3]]),
+    initialMap: [
+      '....S....',
+      '....~....',
+      '....~....',
+      '.~A~\\~B~.',
+      '.........',
+    ],
+  },
+  {
+    id: 'm4',
+    title: '镜湖回廊',
+    order: 4,
+    mechanics: ['echo', 'mirror', 'order'],
+    newMechanic: null,
+    newVariable: 'two-mirror',
+    insight: '两面镜各守着一盏灯：先借第一面镜去唤月牙，再让两面镜把回响送到满月。',
+    clue: '往左的回响花一路铺到月牙灯；往右的花链在第二面日晷镜处拐向湖心深处。',
+    wardenWhisper: '灯的顺序没有变。先让月牙亮起，再想怎么把回响交给第二面镜。',
+    explicitHint: '先把上方日晷镜转成「/」，共鸣一次点亮月牙灯；再把上方日晷镜转回反斜杠朝向、把右侧日晷镜转成反斜杠朝向，共鸣一次点亮满月灯。',
+    successText: '两次回响先后落定，双灯同明，光桥从湖心完整地升起。',
+    width: 9,
+    height: 5,
+    reflectionAxisY: 5,
+    source: { x: 4, y: 0, direction: 'S' },
+    mirrors: [
+      { id: 'm1', x: 4, y: 2, initial: '\\' },
+      { id: 'm2', x: 6, y: 2, initial: '/' },
+    ],
+    lights: [
+      { ...MOON, x: 1, y: 2 },
+      { ...TIDE, x: 6, y: 4 },
+    ],
+    requiredOrder: ['moon', 'tide'],
+    flowers: flowerRuns([[4, 1], [4, 2]], [[1, 2], [6, 2]], [[6, 3], [6, 4]]),
+    initialMap: [
+      '....S....',
+      '....~....',
+      '.A~~\\~/..',
+      '......~..',
+      '......B..',
+    ],
+  },
+];
+
+const PUZZLE_ORDER = PUZZLES.map((puzzle) => puzzle.id);
+
+// 模块加载即校验静态数据；非法数据应立刻以中文原因失败。
+for (const puzzle of PUZZLES) validatePuzzle(puzzle);
+
+function getPuzzle(id) {
+  return PUZZLES.find((puzzle) => puzzle.id === id) ?? null;
+}
+
+// ===== prototypes/mirror-lake/src/session.js =====
+/**
+ * C-02「镜湖回廊」独立纯逻辑原型 —— 单章会话状态机。
+ *
+ * 刻意保持与 src/core/chapter.js 解耦：本文件不导入正式游戏代码。
+ * 会话只维护原型所需状态：当前关、镜向、当前已亮灯、已完成的小节。
+ * 这是内存状态，不是正式存档；检查点恢复规则见设计文档。
+ */
+
+
+class MirrorLakeSession {
+  /**
+   * @param {Array} puzzles 谜题数组，默认四关 PUZZLES。
+   * @param {{startIndex?: number}} [options] 原型/测试可直接从某一关开始。
+   */
+  constructor(puzzles = PUZZLES, { startIndex = 0 } = {}) {
+    if (!Array.isArray(puzzles) || puzzles.length === 0) {
+      throw new Error('MirrorLakeSession 需要非空谜题数组');
+    }
+    if (!Number.isInteger(startIndex) || startIndex < 0 || startIndex >= puzzles.length) {
+      throw new Error('startIndex 越界');
+    }
+    this.puzzles = puzzles;
+    this.currentIndex = 0;
+    this.completed = new Set();
+    this.mirrorStates = {};
+    this.litLights = new Set();
+    this.lastAttempt = null;
+    this._enter(startIndex);
+  }
+
+  _enter(index) {
+    const puzzle = this.puzzles[index];
+    this.currentIndex = index;
+    this.mirrorStates = Object.fromEntries(puzzle.mirrors.map((mirror) => [mirror.id, mirror.initial]));
+    this.litLights = new Set();
+    this.lastAttempt = null;
+  }
+
+  get currentPuzzle() {
+    return this.puzzles[this.currentIndex];
+  }
+
+  get total() {
+    return this.puzzles.length;
+  }
+
+  /** 当前小节的光桥是否已经升起。 */
+  get bridgeRaised() {
+    return this.completed.has(this.currentPuzzle.id);
+  }
+
+  /** 是否四关都已完成（原型章节完成；不等于正式 M3 内容完成）。 */
+  get chapterComplete() {
+    return this.completed.size === this.puzzles.length;
+  }
+
+  isCompleted(puzzleId) {
+    return this.completed.has(puzzleId);
+  }
+
+  /**
+   * 在日晷镜旁按 E：把镜子翻到另一朝向。
+   * 未知镜 id 返回 unknown-mirror；已完成小节返回 already-solved 且不改状态。
+   */
+  rotateMirror(mirrorId) {
+    const puzzle = this.currentPuzzle;
+    const mirror = puzzle.mirrors.find((item) => item.id === mirrorId);
+    if (!mirror) return { ok: false, type: 'unknown-mirror', mirrorId };
+    if (this.completed.has(puzzle.id)) {
+      return { ok: false, type: 'already-solved', mirrorId, puzzleId: puzzle.id };
+    }
+    const from = this.mirrorStates[mirrorId];
+    const to = flipOrientation(from);
+    this.mirrorStates[mirrorId] = to;
+    return { ok: true, type: 'rotated', mirrorId, from, to, puzzleId: puzzle.id };
+  }
+
+  /**
+   * 在源灯旁按 E：共鸣一次。
+   * - type: solved | progress | wrong-order | incomplete | already-solved。
+   * - 失败/无进展不会留下半完成状态；已亮的月牙灯在 progress 后保留在本会话内。
+   * - 全部灯都亮后立即使光桥升起（bridgeRaised = true）。
+   */
+  strike() {
+    const puzzle = this.currentPuzzle;
+    if (this.completed.has(puzzle.id)) {
+      return { ok: false, type: 'already-solved', puzzleId: puzzle.id, bridgeRaised: true };
+    }
+    const result = resolveStrike(puzzle, this.mirrorStates, [...this.litLights]);
+    this.litLights = new Set(result.litLights);
+    this.lastAttempt = result;
+    if (result.outcome === 'solved') this.completed.add(puzzle.id);
+    return {
+      ok: result.outcome === 'solved' || result.outcome === 'progress',
+      type: result.outcome,
+      puzzleId: puzzle.id,
+      newlyLit: [...result.newlyLit],
+      rejected: [...result.rejected],
+      litLights: [...result.litLights],
+      trace: result.trace,
+      bridgeRaised: this.bridgeRaised,
+    };
+  }
+
+  /**
+   * 水面倒影预演：返回当前镜向下的镜像光路；不点亮灯、不记录尝试、不改任何状态。
+   */
+  preview() {
+    const puzzle = this.currentPuzzle;
+    const reflection = previewReflection(puzzle, this.mirrorStates);
+    return {
+      puzzleId: puzzle.id,
+      axisY: reflection.axisY,
+      path: reflection.path,
+      stopCell: reflection.stopCell,
+      stopReason: reflection.stopReason,
+      litLights: puzzle.requiredOrder.filter((id) => this.litLights.has(id)),
+      completed: this.bridgeRaised,
+    };
+  }
+
+  /**
+   * R / 回站 / 刷新继续：只重置当前未完成小节（镜向回到初始、已亮灯清空）。
+   * 已完成小节不回退；已完成光桥保持升起。
+   * 若当前未完成小节本来就在初始态（镜向初始、零亮灯、无尝试记录），
+   * 返回 unchanged 且 changed=false，不虚报发生了变更。
+   */
+  resetSection() {
+    const puzzle = this.currentPuzzle;
+    if (this.completed.has(puzzle.id)) {
+      return { ok: true, type: 'already-completed', changed: false, puzzleId: puzzle.id };
+    }
+    const freshMirrors = Object.fromEntries(puzzle.mirrors.map((mirror) => [mirror.id, mirror.initial]));
+    const atInitial = puzzle.mirrors.every((mirror) => this.mirrorStates[mirror.id] === mirror.initial);
+    if (atInitial && this.litLights.size === 0 && this.lastAttempt === null) {
+      return { ok: true, type: 'unchanged', changed: false, puzzleId: puzzle.id };
+    }
+    this.mirrorStates = freshMirrors;
+    this.litLights = new Set();
+    this.lastAttempt = null;
+    return { ok: true, type: 'reset', changed: true, puzzleId: puzzle.id };
+  }
+
+  /**
+   * 当前小节光桥升起后才能进入下一小节。
+   * 返回 advanced | locked | finished。
+   */
+  nextPuzzle() {
+    const puzzle = this.currentPuzzle;
+    if (!this.completed.has(puzzle.id)) return { ok: false, type: 'locked', puzzleId: puzzle.id };
+    if (this.currentIndex >= this.puzzles.length - 1) {
+      return { ok: false, type: 'finished', puzzleId: puzzle.id };
+    }
+    this._enter(this.currentIndex + 1);
+    return { ok: true, type: 'advanced', puzzleId: this.currentPuzzle.id };
+  }
+
+  /** 仅原型试玩用：清空整章进度并回到第一关。 */
+  restartAll() {
+    this.completed = new Set();
+    this._enter(0);
+    return { ok: true, type: 'restarted', puzzleId: this.currentPuzzle.id };
+  }
+
+  /** 可 JSON 序列化的轻量快照；字段仅为原型与测试需要，不对应正式存档 v2。 */
+  snapshot() {
+    const puzzle = this.currentPuzzle;
+    return {
+      currentIndex: this.currentIndex,
+      currentPuzzleId: puzzle.id,
+      completed: this.puzzles.filter((item) => this.completed.has(item.id)).map((item) => item.id),
+      bridgeRaised: this.bridgeRaised,
+      mirrors: { ...this.mirrorStates },
+      litLights: puzzle.requiredOrder.filter((id) => this.litLights.has(id)),
+      lastOutcome: this.lastAttempt ? this.lastAttempt.outcome : null,
+      chapterComplete: this.chapterComplete,
+    };
+  }
+}
+
+// ===== prototypes/mirror-lake/greybox/app.js =====
+/* 灰盒界面逻辑：由 build.mjs 与 rules.js / puzzles.js / session.js 拼接为单文件脚本。
+   不联网、不写浏览器存储；所有状态只在本页内存中。依赖捆绑作用域里的 PUZZLES、MirrorLakeSession。 */
+
+var gbSvgNs = 'http://www.w3.org/2000/svg';
+
+var gbEls = {
+  intro: document.getElementById('intro'),
+  game: document.getElementById('game'),
+  summary: document.getElementById('summary'),
+  startBtn: document.getElementById('startBtn'),
+  restartBtn: document.getElementById('restartBtn'),
+  levelNav: document.getElementById('levelNav'),
+  boardColumn: document.getElementById('boardColumn'),
+  board: document.getElementById('board'),
+  reflection: document.getElementById('reflection'),
+  reflectionSvg: document.getElementById('reflectionSvg'),
+  reflectionMask: document.getElementById('reflectionMask'),
+  sceneMeta: document.getElementById('sceneMeta'),
+  levelTitle: document.getElementById('levelTitle'),
+  goalText: document.getElementById('goalText'),
+  lightOrder: document.getElementById('lightOrder'),
+  feedback: document.getElementById('feedback'),
+  feedbackText: document.getElementById('feedbackText'),
+  mirrorButtons: document.getElementById('mirrorButtons'),
+  strikeBtn: document.getElementById('strikeBtn'),
+  resetBtn: document.getElementById('resetBtn'),
+  nextBtn: document.getElementById('nextBtn'),
+  clueText: document.getElementById('clueText'),
+  hintOutput: document.getElementById('hintOutput'),
+  whisperBtn: document.getElementById('whisperBtn'),
+  explicitBtn: document.getElementById('explicitBtn'),
+  hideReflectionBtn: document.getElementById('hideReflectionBtn'),
+  summaryBody: document.getElementById('summaryBody'),
+  summaryTotal: document.getElementById('summaryTotal'),
+  summaryText: document.getElementById('summaryText')
+};
+
+var gbSession = null;
+
+var gbUi = {
+  reflectionHidden: false,
+  rejected: [],
+  focus: null,
+  feedback: { kind: 'neutral', text: '' },
+  hintLevel: 0,
+  levelStart: 0,
+  stats: null
+};
+
+function gbFreshStats() {
+  var levels = {};
+  for (var i = 0; i < PUZZLES.length; i += 1) {
+    var puzzle = PUZZLES[i];
+    levels[puzzle.id] = { rotations: 0, strikes: 0, resets: 0, hintLevel: 0, timeMs: null, solved: false };
+  }
+  return { startedAt: Date.now(), levels: levels, reflectionMaskUsed: false };
+}
+
+function gbCurrentStats() {
+  return gbUi.stats.levels[gbSession.currentPuzzle.id];
+}
+
+function gbLightName(puzzle, id) {
+  for (var i = 0; i < puzzle.lights.length; i += 1) {
+    if (puzzle.lights[i].id === id) return puzzle.lights[i].name;
+  }
+  return id;
+}
+
+function gbFeedbackFor(result) {
+  var puzzle = gbSession.currentPuzzle;
+  if (result.type === 'solved') return puzzle.successText;
+  if (result.type === 'progress') {
+    var newly = result.newlyLit.map(function (id) { return gbLightName(puzzle, id); });
+    var remaining = puzzle.requiredOrder.filter(function (id) {
+      return result.litLights.indexOf(id) === -1;
+    }).map(function (id) { return gbLightName(puzzle, id); });
+    return '有灯应和了：' + newly.join('、') + '亮了。还差 ' + remaining.join('、') + '；已亮的灯会留在这一节。';
+  }
+  if (result.type === 'wrong-order') {
+    if (result.rejected.indexOf('tide') !== -1) {
+      return '满月灯没有接应——它记得顺序：先唤醒月牙灯，再来找它。（这次没有点亮新灯）';
+    }
+    var names = result.rejected.map(function (id) { return gbLightName(puzzle, id); });
+    return names.join('、') + '没有接应——先按灯座上的先后刻纹来。';
+  }
+  var encountered = result.trace.encounteredLights;
+  var onlyKnown = encountered.length > 0 && encountered.every(function (id) {
+    return result.litLights.indexOf(id) !== -1;
+  });
+  if (onlyKnown) return '回响只经过了已经亮起的灯，没有新的回应。换一面日晷镜试试。';
+  return '回响顺着花链走了一段，没有灯接应。先看看水面的倒影，再调整日晷镜。';
+}
+
+function gbStartTrial() {
+  gbSession = new MirrorLakeSession(PUZZLES);
+  gbUi.reflectionHidden = false;
+  gbUi.rejected = [];
+  gbUi.focus = null;
+  gbUi.hintLevel = 0;
+  gbUi.levelStart = Date.now();
+  gbUi.stats = gbFreshStats();
+  gbUi.feedback = { kind: 'neutral', text: '第 1 关「初响」：先看场景与倒影，再决定要不要共鸣。' };
+  gbEls.intro.hidden = true;
+  gbEls.summary.hidden = true;
+  gbEls.game.hidden = false;
+  gbRender();
+  window.scrollTo(0, 0);
+}
+
+function gbDoStrike() {
+  if (!gbSession || gbSession.bridgeRaised) return;
+  var result = gbSession.strike();
+  var stats = gbCurrentStats();
+  stats.strikes += 1;
+  gbUi.rejected = result.type === 'wrong-order' ? result.rejected.slice() : [];
+  gbUi.feedback = { kind: result.type, text: gbFeedbackFor(result) };
+  if (result.type === 'solved') {
+    stats.solved = true;
+    stats.timeMs = Date.now() - gbUi.levelStart;
+  }
+  gbUi.focus = { kind: 'source' };
+  gbRender();
+}
+
+function gbDoRotate(mirrorId) {
+  if (!gbSession || gbSession.bridgeRaised) return;
+  var rotation = gbSession.rotateMirror(mirrorId);
+  if (!rotation.ok) return;
+  var stats = gbCurrentStats();
+  stats.rotations += 1;
+  gbUi.rejected = [];
+  var idx = gbSession.currentPuzzle.mirrors.findIndex(function (m) { return m.id === mirrorId; }) + 1;
+  gbUi.feedback = { kind: 'neutral', text: '日晷镜 ' + idx + ' 转成了「' + rotation.to + '」。看水面的倒影改道了吗？' };
+  gbUi.focus = { kind: 'mirror', mirrorId: mirrorId };
+  gbRender();
+}
+
+function gbDoReset() {
+  if (!gbSession || gbSession.bridgeRaised) return;
+  var stats = gbCurrentStats();
+  var result = gbSession.resetSection();
+  if (result.changed) stats.resets += 1;
+  gbUi.rejected = [];
+  gbUi.focus = null;
+  gbUi.feedback = {
+    kind: 'neutral',
+    text: result.changed ? '已回到本节开始：日晷镜复位，未完成的亮灯清空。' : '本节已经在开始状态，没有需要重置的进展。'
+  };
+  gbRender();
+}
+
+function gbDoNext() {
+  if (!gbSession || !gbSession.bridgeRaised) return;
+  var result = gbSession.nextPuzzle();
+  if (result.ok && result.type === 'advanced') {
+    gbUi.rejected = [];
+    gbUi.hintLevel = 0;
+    gbUi.reflectionHidden = false;
+    gbUi.focus = null;
+    gbUi.levelStart = Date.now();
+    gbUi.feedback = { kind: 'neutral', text: '第 ' + (gbSession.currentIndex + 1) + ' 关「' + gbSession.currentPuzzle.title + '」开始：留意这一关有什么新变化。' };
+    gbRender();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (result.type === 'finished') gbShowSummary();
+}
+
+function gbShowWhisper() {
+  if (!gbSession || gbSession.bridgeRaised) return;
+  var stats = gbCurrentStats();
+  stats.hintLevel = Math.max(stats.hintLevel, 1);
+  gbUi.hintLevel = Math.max(gbUi.hintLevel, 1);
+  gbUi.focus = null;
+  gbRender();
+}
+
+function gbShowExplicit() {
+  if (!gbSession || gbSession.bridgeRaised) return;
+  var stats = gbCurrentStats();
+  stats.hintLevel = Math.max(stats.hintLevel, 2);
+  gbUi.hintLevel = Math.max(gbUi.hintLevel, 2);
+  gbUi.focus = null;
+  gbRender();
+}
+
+function gbToggleReflection() {
+  if (!gbSession) return;
+  gbUi.reflectionHidden = !gbUi.reflectionHidden;
+  if (gbUi.stats && gbUi.reflectionHidden) gbUi.stats.reflectionMaskUsed = true;
+  gbUi.focus = null;
+  gbRender();
+}
+
+function gbRenderNav() {
+  gbEls.levelNav.replaceChildren();
+  for (var i = 0; i < PUZZLES.length; i += 1) {
+    var p = PUZZLES[i];
+    var chip = document.createElement('span');
+    chip.className = 'level-chip';
+    if (gbSession.isCompleted(p.id)) chip.classList.add('done');
+    if (i === gbSession.currentIndex) {
+      chip.classList.add('current');
+      chip.setAttribute('aria-current', 'step');
+    }
+    var no = document.createElement('span');
+    no.className = 'chip-no';
+    no.textContent = String(i + 1);
+    chip.append(no, document.createTextNode(p.title));
+    gbEls.levelNav.append(chip);
+  }
+}
+
+function gbRenderLightOrder(puzzle) {
+  gbEls.lightOrder.replaceChildren();
+  for (var i = 0; i < puzzle.requiredOrder.length; i += 1) {
+    var id = puzzle.requiredOrder[i];
+    var light = null;
+    for (var j = 0; j < puzzle.lights.length; j += 1) {
+      if (puzzle.lights[j].id === id) { light = puzzle.lights[j]; break; }
+    }
+    var lit = gbSession.litLights.has(id);
+    var pill = document.createElement('span');
+    pill.className = 'order-pill' + (lit ? ' lit' : '');
+    pill.textContent = (light ? light.glyph + ' ' + light.name : id) + ' · ' + (i === 0 ? '先' : '后') + ' · ' + (lit ? '已亮' : '待亮');
+    gbEls.lightOrder.append(pill);
+    if (i < puzzle.requiredOrder.length - 1) {
+      var arrow = document.createElement('span');
+      arrow.className = 'order-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '→';
+      gbEls.lightOrder.append(arrow);
+    }
+  }
+}
+
+function gbSourceButton(disabled) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'cell interactive source';
+  btn.dataset.kind = 'source';
+  btn.dataset.action = 'strike';
+  btn.disabled = disabled;
+  btn.setAttribute('aria-label', disabled ? '源灯（本节已完成）' : '源灯：点击或按 E 共鸣一次');
+  var tile = document.createElement('span');
+  tile.className = 'tile';
+  var glyph = document.createElement('span');
+  glyph.className = 'glyph';
+  glyph.setAttribute('aria-hidden', 'true');
+  glyph.textContent = '✦';
+  var tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = '源灯';
+  tile.append(glyph, tag);
+  btn.append(tile);
+  return btn;
+}
+
+function gbMirrorButton(mirror, idx, disabled) {
+  var orientation = gbSession.mirrorStates[mirror.id];
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'cell interactive mirror';
+  btn.dataset.kind = 'mirror';
+  btn.dataset.action = 'rotate';
+  btn.dataset.mirrorId = mirror.id;
+  btn.disabled = disabled;
+  btn.setAttribute('aria-label', '日晷镜 ' + idx + '，当前朝向' + (orientation === '/' ? '斜杠' : '反斜杠') +
+    (disabled ? '（本节已完成）' : '。点击或按数字键 ' + idx + ' 旋转'));
+  var tile = document.createElement('span');
+  tile.className = 'tile';
+  var glyph = document.createElement('span');
+  glyph.className = 'glyph';
+  glyph.setAttribute('aria-hidden', 'true');
+  glyph.textContent = orientation;
+  var tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = '镜 ' + idx;
+  tile.append(glyph, tag);
+  btn.append(tile);
+  return btn;
+}
+
+function gbLightCell(puzzle, light, litSet, expectedId) {
+  var orderIdx = puzzle.requiredOrder.indexOf(light.id);
+  var lit = litSet.has(light.id);
+  var refused = gbUi.rejected.indexOf(light.id) !== -1;
+  var stateLabel = refused ? '未接应' : (lit ? '已亮' : (light.id === expectedId ? '等待接应（下一盏）' : '未亮'));
+  var badgeText = refused ? '未应' : (lit ? '已亮' : (light.id === expectedId ? '待亮' : (orderIdx === 0 ? '先' : '后')));
+  var cell = document.createElement('div');
+  cell.className = 'cell light' + (lit ? ' lit' : '') + (refused ? ' refused' : '');
+  cell.dataset.kind = 'light';
+  cell.dataset.lightId = light.id;
+  cell.setAttribute('role', 'img');
+  cell.setAttribute('aria-label', light.name + '，' + (orderIdx === 0 ? '先手' : '后手') + '，' + stateLabel);
+  var tile = document.createElement('span');
+  tile.className = 'tile';
+  var glyph = document.createElement('span');
+  glyph.className = 'glyph';
+  glyph.setAttribute('aria-hidden', 'true');
+  glyph.textContent = light.glyph;
+  var tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = light.name;
+  var badge = document.createElement('span');
+  badge.className = 'badge';
+  badge.setAttribute('aria-hidden', 'true');
+  badge.textContent = badgeText;
+  tile.append(glyph, tag, badge);
+  cell.append(tile);
+  return cell;
+}
+
+function gbBuildBoard(puzzle) {
+  var solved = gbSession.bridgeRaised;
+  gbEls.board.replaceChildren();
+  var fragment = document.createDocumentFragment();
+  var mirrorsByCell = new Map();
+  var lightsByCell = new Map();
+  var flowers = new Set();
+  var i;
+  for (i = 0; i < puzzle.mirrors.length; i += 1) mirrorsByCell.set(puzzle.mirrors[i].x + ',' + puzzle.mirrors[i].y, puzzle.mirrors[i]);
+  for (i = 0; i < puzzle.lights.length; i += 1) lightsByCell.set(puzzle.lights[i].x + ',' + puzzle.lights[i].y, puzzle.lights[i]);
+  for (i = 0; i < puzzle.flowers.length; i += 1) flowers.add(puzzle.flowers[i][0] + ',' + puzzle.flowers[i][1]);
+  var litSet = new Set(gbSession.litLights);
+  var expectedId = null;
+  for (i = 0; i < puzzle.requiredOrder.length; i += 1) {
+    if (!litSet.has(puzzle.requiredOrder[i])) { expectedId = puzzle.requiredOrder[i]; break; }
+  }
+  for (var y = 0; y < puzzle.height; y += 1) {
+    for (var x = 0; x < puzzle.width; x += 1) {
+      var key = x + ',' + y;
+      if (puzzle.source.x === x && puzzle.source.y === y) {
+        fragment.append(gbSourceButton(solved));
+        continue;
+      }
+      var mirror = mirrorsByCell.get(key);
+      if (mirror) {
+        fragment.append(gbMirrorButton(mirror, puzzle.mirrors.indexOf(mirror) + 1, solved));
+        continue;
+      }
+      var light = lightsByCell.get(key);
+      if (light) {
+        fragment.append(gbLightCell(puzzle, light, litSet, expectedId));
+        continue;
+      }
+      var cell = document.createElement('div');
+      cell.className = 'cell ' + (flowers.has(key) ? 'flower' : 'empty');
+      cell.setAttribute('aria-hidden', 'true');
+      var tile = document.createElement('span');
+      tile.className = 'tile';
+      if (flowers.has(key)) {
+        var dot = document.createElement('span');
+        dot.className = 'flower-dot';
+        tile.append(dot);
+      }
+      cell.append(tile);
+      fragment.append(cell);
+    }
+  }
+  gbEls.board.append(fragment);
+}
+
+function gbSvgElement(tag, attrs, text) {
+  var node = document.createElementNS(gbSvgNs, tag);
+  if (attrs) {
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) node.setAttribute(key, String(attrs[key]));
+    }
+  }
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function gbRenderReflection(puzzle) {
+  var svg = gbEls.reflectionSvg;
+  svg.replaceChildren();
+  svg.setAttribute('viewBox', '0 0 ' + puzzle.width + ' ' + puzzle.height);
+  var preview = gbSession.preview();
+  var H = puzzle.height;
+  var i;
+  for (i = 0; i < puzzle.flowers.length; i += 1) {
+    svg.append(gbSvgElement('circle', {
+      cx: puzzle.flowers[i][0] + 0.5,
+      cy: H - puzzle.flowers[i][1] - 0.5,
+      r: 0.055,
+      class: 'gb-flower-ghost'
+    }));
+  }
+  var litSet = new Set(gbSession.litLights);
+  for (i = 0; i < puzzle.lights.length; i += 1) {
+    var light = puzzle.lights[i];
+    var lit = litSet.has(light.id);
+    var g = gbSvgElement('g', { class: 'gb-light-ghost' + (lit ? ' lit' : '') });
+    g.append(gbSvgElement('circle', { cx: light.x + 0.5, cy: H - light.y - 0.5, r: 0.25 }));
+    g.append(gbSvgElement('text', { x: light.x + 0.5, y: H - light.y - 0.5 }, light.glyph));
+    svg.append(g);
+  }
+  if (preview.path.length >= 2) {
+    var points = preview.path.map(function (point) {
+      return (point.x + 0.5) + ',' + (point.y - H - 0.5);
+    }).join(' ');
+    svg.append(gbSvgElement('polyline', { points: points, class: 'gb-path-glow' }));
+    svg.append(gbSvgElement('polyline', { points: points, class: 'gb-path' }));
+  }
+  if (preview.stopCell) {
+    var cx = preview.stopCell.x + 0.5;
+    var cy = preview.stopCell.y - H - 0.5;
+    if (cx >= 0 && cx <= puzzle.width && cy >= 0 && cy <= H) {
+      var d = 'M ' + (cx - 0.11) + ' ' + (cy - 0.11) + ' L ' + (cx + 0.11) + ' ' + (cy + 0.11) +
+        ' M ' + (cx + 0.11) + ' ' + (cy - 0.11) + ' L ' + (cx - 0.11) + ' ' + (cy + 0.11);
+      svg.append(gbSvgElement('path', { d: d, class: 'gb-stop' }));
+    }
+  }
+  svg.style.display = gbUi.reflectionHidden ? 'none' : 'block';
+  gbEls.reflectionMask.hidden = !gbUi.reflectionHidden;
+  gbEls.sceneMeta.textContent = gbUi.reflectionHidden ? '倒影已遮住 · 先预测再显示' : '倒影预演 · 随镜向更新';
+}
+
+function gbRenderControls(puzzle, solved) {
+  gbEls.mirrorButtons.replaceChildren();
+  if (puzzle.mirrors.length === 0) {
+    var note = document.createElement('p');
+    note.className = 'no-mirror';
+    note.textContent = '本关没有日晷镜：先观察花链与灯座。';
+    gbEls.mirrorButtons.append(note);
+  } else {
+    for (var i = 0; i < puzzle.mirrors.length; i += 1) {
+      var mirror = puzzle.mirrors[i];
+      var orientation = gbSession.mirrorStates[mirror.id];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mirror-btn';
+      btn.dataset.action = 'rotate';
+      btn.dataset.mirrorId = mirror.id;
+      btn.disabled = solved;
+      btn.textContent = '旋转日晷镜 ' + (i + 1) + '（当前 ' + orientation + '） · 数字键 ' + (i + 1);
+      gbEls.mirrorButtons.append(btn);
+    }
+  }
+  gbEls.strikeBtn.disabled = solved;
+  gbEls.resetBtn.disabled = solved;
+  gbEls.nextBtn.hidden = !solved;
+  gbEls.nextBtn.textContent = gbSession.currentIndex === gbSession.total - 1 ? '查看试玩小结 →' : '进入下一关 →';
+}
+
+function gbRenderHints(puzzle, solved) {
+  gbEls.clueText.textContent = '场景线索：' + puzzle.clue;
+  gbEls.hintOutput.replaceChildren();
+  if (gbUi.hintLevel === 0) {
+    var placeholder = document.createElement('p');
+    placeholder.className = 'hint-placeholder';
+    placeholder.textContent = '还没请求提示。';
+    gbEls.hintOutput.append(placeholder);
+  }
+  if (gbUi.hintLevel >= 1) {
+    var whisper = document.createElement('p');
+    whisper.className = 'hint-line';
+    var wLabel = document.createElement('b');
+    wLabel.textContent = '低语 ';
+    whisper.append(wLabel, document.createTextNode(puzzle.wardenWhisper));
+    gbEls.hintOutput.append(whisper);
+  }
+  if (gbUi.hintLevel >= 2) {
+    var explicit = document.createElement('p');
+    explicit.className = 'hint-line';
+    var eLabel = document.createElement('b');
+    eLabel.textContent = '明确提示 ';
+    explicit.append(eLabel, document.createTextNode(puzzle.explicitHint));
+    gbEls.hintOutput.append(explicit);
+  }
+  gbEls.whisperBtn.disabled = solved || gbUi.hintLevel >= 1;
+  gbEls.explicitBtn.disabled = solved || gbUi.hintLevel >= 2;
+  gbEls.hideReflectionBtn.textContent = gbUi.reflectionHidden ? '显示水面倒影' : '遮住水面倒影（先预测）';
+  gbEls.hideReflectionBtn.setAttribute('aria-pressed', gbUi.reflectionHidden ? 'true' : 'false');
+}
+
+function gbRenderFeedback() {
+  gbEls.feedback.className = 'card feedback ' + (gbUi.feedback.kind || 'neutral');
+  gbEls.feedbackText.textContent = gbUi.feedback.text || '';
+}
+
+function gbRestoreFocus(solved) {
+  if (solved || !gbUi.focus) return;
+  var target = null;
+  if (gbUi.focus.kind === 'source') {
+    target = gbEls.board.querySelector('[data-kind="source"]');
+  } else if (gbUi.focus.kind === 'mirror') {
+    target = gbEls.board.querySelector('[data-kind="mirror"][data-mirror-id="' + gbUi.focus.mirrorId + '"]');
+  }
+  if (target && !target.disabled) target.focus({ preventScroll: true });
+}
+
+function gbRender() {
+  if (!gbSession) return;
+  var puzzle = gbSession.currentPuzzle;
+  var solved = gbSession.bridgeRaised;
+  gbEls.boardColumn.style.setProperty('--cols', String(puzzle.width));
+  gbEls.boardColumn.style.setProperty('--rows', String(puzzle.height));
+  gbRenderNav();
+  gbEls.levelTitle.textContent = '第 ' + (gbSession.currentIndex + 1) + ' / ' + gbSession.total + ' 关 · ' + puzzle.title;
+  gbEls.goalText.textContent = '让月牙灯先亮，再让满月灯亮，光桥就会升起。';
+  gbRenderLightOrder(puzzle);
+  gbBuildBoard(puzzle);
+  gbRenderReflection(puzzle);
+  gbRenderControls(puzzle, solved);
+  gbRenderHints(puzzle, solved);
+  gbRenderFeedback();
+  gbRestoreFocus(solved);
+}
+
+function gbSummaryTableRow(puzzle, stats) {
+  var tr = document.createElement('tr');
+  var values = [
+    puzzle.title,
+    stats.solved ? '完成' : '未完成',
+    stats.timeMs === null ? '—' : (stats.timeMs / 1000).toFixed(1) + ' 秒',
+    String(stats.rotations),
+    String(stats.strikes),
+    String(stats.resets),
+    ['未用', '低语', '明确提示'][stats.hintLevel] || '未用'
+  ];
+  for (var i = 0; i < values.length; i += 1) {
+    var td = document.createElement('td');
+    td.textContent = values[i];
+    tr.append(td);
+  }
+  return tr;
+}
+
+function gbBuildSummary() {
+  gbEls.summaryBody.replaceChildren();
+  var lines = ['镜湖回廊 · C-02 试玩灰盒记录（仅本页显示，不保存）'];
+  var totalMs = Date.now() - gbUi.stats.startedAt;
+  var maskLabel = gbUi.stats.reflectionMaskUsed ? '用过' : '未用';
+  lines.push('总用时：' + (totalMs / 1000).toFixed(1) + ' 秒；倒影遮罩：' + maskLabel);
+  for (var i = 0; i < PUZZLES.length; i += 1) {
+    var puzzle = PUZZLES[i];
+    var stats = gbUi.stats.levels[puzzle.id];
+    gbEls.summaryBody.append(gbSummaryTableRow(puzzle, stats));
+    lines.push(
+      puzzle.id + ' ' + puzzle.title + '：' + (stats.solved ? '完成' : '未完成') +
+      '；用时 ' + (stats.timeMs === null ? '—' : (stats.timeMs / 1000).toFixed(1) + ' 秒') +
+      '；转镜 ' + stats.rotations + '；共鸣 ' + stats.strikes + '；重置 ' + stats.resets +
+      '；请求提示 ' + (['未用', '低语', '明确提示'][stats.hintLevel] || '未用')
+    );
+  }
+  gbEls.summaryTotal.textContent = '总用时 ' + (totalMs / 1000).toFixed(1) + ' 秒 · 倒影遮罩：' + maskLabel + ' · 记录仅在本页，刷新即清空。';
+  gbEls.summaryText.textContent = lines.join('\n');
+}
+
+function gbShowSummary() {
+  gbBuildSummary();
+  gbEls.game.hidden = true;
+  gbEls.intro.hidden = true;
+  gbEls.summary.hidden = false;
+  gbUi.focus = null;
+  window.scrollTo(0, 0);
+}
+
+function gbOnClick(event) {
+  var el = event.target.closest ? event.target.closest('[data-action]') : null;
+  if (!el || el.disabled) return;
+  var action = el.dataset.action;
+  if (action === 'start' || action === 'restart') gbStartTrial();
+  else if (action === 'strike') gbDoStrike();
+  else if (action === 'rotate') gbDoRotate(el.dataset.mirrorId);
+  else if (action === 'reset') gbDoReset();
+  else if (action === 'next') gbDoNext();
+  else if (action === 'whisper') gbShowWhisper();
+  else if (action === 'explicit') gbShowExplicit();
+  else if (action === 'toggle-reflection') gbToggleReflection();
+}
+
+function gbOnKeydown(event) {
+  if (!gbSession || gbEls.game.hidden) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  var key = event.key.toLowerCase();
+  if (key === 'e') {
+    event.preventDefault();
+    gbDoStrike();
+  } else if (key === 'r') {
+    event.preventDefault();
+    gbDoReset();
+  } else if (key === '1' || key === '2') {
+    var idx = Number(key) - 1;
+    var mirrors = gbSession.currentPuzzle.mirrors;
+    if (mirrors[idx]) {
+      event.preventDefault();
+      gbDoRotate(mirrors[idx].id);
+    }
+  }
+}
+
+document.addEventListener('click', gbOnClick);
+window.addEventListener('keydown', gbOnKeydown);
+if (gbEls.startBtn) gbEls.startBtn.focus();
+})();
+</script>
+</body>
+</html>
