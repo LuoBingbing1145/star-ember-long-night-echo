@@ -7,9 +7,12 @@
  *   A  月牙灯  B  满月灯        /、\  日晷镜初始朝向
  *
  * 规则类型标签：mechanics 是“截至本关累计出现的规则类型集合”，
- * newMechanic 是相对上一关唯一新增的规则类型；null 表示本关不新增类型、只做组合迁移。
+ * newMechanic 是相对上一关新增的规则类型；null 表示本关不新增规则类型。
+ * 新增变量：newVariable 是本关相对上一关新增的那一个玩法变量（每关恰好一个）：
+ *   m1 echo 回响传导 → m2 mirror 日晷镜转向 → m3 order 双灯顺序 → m4 two-mirror 双镜协同（第二面镜）。
  * 注意：m4 不新增规则类型，但把日晷镜从 1 面增至 2 面（配置空间 2→4），
- * 属于同一规则的第二实例与组合难度；测试只核对标签自洽，认知负荷待试玩（H4）。
+ * 属于同一规则的第二实例与组合难度；2026-12-25 设计评审确认按上述变量口径记录，
+ * 认知负荷是否合适仍待试玩（H4）验证。
  */
 
 import { validatePuzzle } from './rules.js';
@@ -49,6 +52,7 @@ export const PUZZLES = [
     order: 1,
     mechanics: ['echo'],
     newMechanic: 'echo',
+    newVariable: 'echo',
     insight: '一次共鸣不必逐盏走近：回响会沿回响花链自己走到两盏灯前。',
     clue: '花链从源灯一路垂到湖心；近处灯座刻着月牙，远处灯座刻着一轮满月。',
     wardenWhisper: '别急着走过去。站在源灯旁，把第一声共鸣交给回响花。',
@@ -80,6 +84,7 @@ export const PUZZLES = [
     order: 2,
     mechanics: ['echo', 'mirror'],
     newMechanic: 'mirror',
+    newVariable: 'mirror',
     insight: '转一下日晷镜，回响就会换一个方向走。',
     clue: '日晷镜斜挡在花链拐角；转动它时，水面倒影里的线也会跟着改道。',
     wardenWhisper: '回响只肯走花铺成的路。让它先朝右，再折向两盏灯。',
@@ -112,6 +117,7 @@ export const PUZZLES = [
     order: 3,
     mechanics: ['echo', 'mirror', 'order'],
     newMechanic: 'order',
+    newVariable: 'order',
     insight: '两盏灯有先后：先唤醒月牙灯，满月灯才肯接应。',
     clue: '灯座上，一弯月牙的刻纹在前，一轮满月的刻纹在后；左灯座刻着月牙，右灯座刻着满月。',
     wardenWhisper: '先去左边唤醒月牙；等它亮了，再把回响带回满月这一侧。',
@@ -144,6 +150,7 @@ export const PUZZLES = [
     order: 4,
     mechanics: ['echo', 'mirror', 'order'],
     newMechanic: null,
+    newVariable: 'two-mirror',
     insight: '两面镜各守着一盏灯：先借第一面镜去唤月牙，再让两面镜把回响送到满月。',
     clue: '往左的回响花一路铺到月牙灯；往右的花链在第二面日晷镜处拐向湖心深处。',
     wardenWhisper: '灯的顺序没有变。先让月牙亮起，再想怎么把回响交给第二面镜。',

@@ -2,7 +2,7 @@
 
 《星烬：长夜回响》的文档总目录。本文说明**有哪些文档、各管什么、去哪里找、如何更新**。
 
-最后更新：2026-12-25。项目当前版本：**v0.2.0 · M2 第一章「眠风原」垂直切片**（M3 未开始；C-02 第二章规则原型已交付、待评审，未接入正式游戏）。
+最后更新：2026-12-25。项目当前版本：**v0.2.0 · M2 第一章「眠风原」垂直切片**（M3 未开始；C-02 第二章规则原型评审附条件通过、可进入试玩准备，未接入正式游戏）。
 
 ---
 
@@ -15,7 +15,7 @@
 | 了解**现在**的代码怎么跑、有哪些模块、参数、数据格式、调试钩子 | [code-overview.md](engineering/code-overview.md) | 归档 [m2-slumberwind.md](archive/m2-slumberwind.md) |
 | 做工程维护、技术选型，判断要不要换框架 | [maintainability-roadmap.md](engineering/maintainability-roadmap.md) | [backlog.md](planning/backlog.md) 的 E 系列 |
 | 做产品设计，加入正能量、益智、挑战与寓教于乐的内容 | [vision-and-learning.md](product/vision-and-learning.md) | [backlog.md](planning/backlog.md) 的 C 系列 |
-| 了解第二章「镜湖回廊」的益智规则原型、可解性验证与试玩问题 | [chapter-02-mirror-lake-prototype.md](product/chapter-02-mirror-lake-prototype.md) | [backlog.md](planning/backlog.md) 的 C-02；[prototypes/mirror-lake/README.md](../prototypes/mirror-lake/README.md) |
+| 了解第二章「镜湖回廊」的益智规则原型、可解性验证与试玩问题 | [chapter-02-mirror-lake-prototype.md](product/chapter-02-mirror-lake-prototype.md) | [backlog.md](planning/backlog.md) 的 C-02；[设计评审记录](decisions/c02-mirror-lake-review.md)；[prototypes/mirror-lake/README.md](../prototypes/mirror-lake/README.md) |
 | 知道未来往哪走、下一步做什么、怎么验收 | [roadmap.md](planning/roadmap.md) 与 [backlog.md](planning/backlog.md) | [maintainability-roadmap.md](engineering/maintainability-roadmap.md) |
 | 查看历史实施记录、旧版验证数据与旧文档原文 | [归档文档](#4-归档文档只读) | `docs/media/` 精选截图 |
 
@@ -28,11 +28,12 @@
 | [项目入口 README](../README.md) | 仓库根 | 是什么、立即游玩、操作、常用命令、文档导航 | 精简后的项目门面；每次发版或入口信息变化时更新 |
 | [设计基线](product/design-baseline.md) | `docs/product/` | 完整版世界观、三章叙事、玩法规则、视听与技术边界、M0–M5 原始定义、M5 验收清单（长期目标） | 现行设计基线 v0.1（由旧《开发文档》第 1–10 节拆出）；设计规则变化时更新 |
 | [产品愿景与益智教育设计框架](product/vision-and-learning.md) | `docs/product/` | 正能量、益智、挑战、趣味、寓教于乐的定位、设计原则、机制工具箱、章节设想、学习目标矩阵、试玩验证方法 | v0.1.1 草案（2026-12-19 新写；同日确认教育侧重与目标人群）；**设想不等于已立项**；R-01 其余项评审后更新 |
-| [第二章「镜湖回廊」益智规则原型（C-02）](product/chapter-02-mirror-lake-prototype.md) | `docs/product/` | C-02 的规则规格、四关递进谜题、倒影预演、可解性验证与待验证假设/试玩问题 | v0.1 草案（2026-12-25 交付 **待评审**）；不修改正式设计基线或代码；独立原型在 `prototypes/mirror-lake/`，未接入正式游戏 |
+| [第二章「镜湖回廊」益智规则原型（C-02）](product/chapter-02-mirror-lake-prototype.md) | `docs/product/` | C-02 的规则规格、四关递进谜题、倒影预演、可解性验证与待验证假设/试玩问题 | v0.2 评审修订（2026-12-25 交付；**评审附条件通过、可进入试玩准备**）；不修改正式设计基线或代码；独立原型在 `prototypes/mirror-lake/`，未接入正式游戏 |
+| [C-02 镜湖回廊规则原型设计评审记录](decisions/c02-mirror-lake-review.md) | `docs/decisions/` | C-02 设计评审：D1–D4 决定、附条件、行动项、未覆盖项与复审条件 | v1.0（2026-12-25）；**附条件通过，可进入试玩准备；不是 G-01 通过** |
 | [当前代码结构说明](engineering/code-overview.md) | `docs/engineering/` | 仓库文件地图、启动/构建、主循环与状态、控制器/相机/碰撞、关卡与章节规则、画面与音频、界面、存档设置格式、测试与调试钩子、现状维护观察 | 描述**当前代码**；修改模块职责、参数、数据格式或测试入口时同步更新 |
 | [工程可维护性与技术路线计划](engineering/maintainability-roadmap.md) | `docs/engineering/` | 工程现状评估、不变量、三阶段计划与验收、明确不做的事、网页上限与 Three.js 选型判断、引擎切换触发条件、风险与度量 | v0.1 计划（2026-12-19 新写）；阶段完成后更新进展 |
 | [未来计划（长期路线图）](planning/roadmap.md) | `docs/planning/` | 当前坐标、阶段路线、各阶段出口、关键决策门、产品框架如何融入、版本与范围假设 | v0.1（2026-12-19 新写）；阶段完成或决策门有结论时更新 |
-| [未来工作（工作包清单）](planning/backlog.md) | `docs/planning/` | 可执行待办：E 工程、C 产品内容、R/G 评审与试玩门；编号、优先级、依赖、完成定义、状态 | v0.1.2（2026-12-19 新写；2026-12-25 记录 C-02 原型交付待评审）；**除 D-01 已完成、R-01 已部分确认、C-02 原型已交付待评审外，其余待办/待评审**；开工前认领，状态变化即更新 |
+| [未来工作（工作包清单）](planning/backlog.md) | `docs/planning/` | 可执行待办：E 工程、C 产品内容、R/G 评审与试玩门；编号、优先级、依赖、完成定义、状态 | v0.1.3（2026-12-19 新写；2026-12-25 记录 C-02 交付与设计评审）；D-01 已完成、R-01 已部分确认、C-02 评审附条件通过（可进入试玩准备）；其余工作包待办/待评审；开工前认领，状态变化即更新 |
 | 文档索引（本文） | `docs/index.md` | 导航、归档说明、职责边界、维护约定 | 新增/移动文档时更新 |
 
 ---
@@ -96,4 +97,5 @@
 |---|---|
 | 2026-12-19 | **文档体系拆分（只改文档，未动代码、测试、构建产物或版本号）。** 建立 `docs/product/`、`docs/engineering/`、`docs/planning/`、`docs/archive/` 四类目录：将旧《开发文档》v0.3 原文完整归档为 `archive/dev-doc-v0.3.md`（`git mv` 自 `docs/开发文档.md`），并抽取 `archive/m1-whitebox.md`、`archive/m2-slumberwind.md`；将旧根 README 原文归档为 `archive/readme-v0.2.0.md`（加归档说明头）；新写现行 `product/design-baseline.md`（旧文档第 1–10 节设计基线，去除历史实现注记并加现状阅读提示）与 `engineering/code-overview.md`（核对 2026-12-19 源码现状）；新写 `product/vision-and-learning.md`、`engineering/maintainability-roadmap.md`、`planning/roadmap.md`、`planning/backlog.md`；重写根 `README.md` 为精简门面与导航；创建本文档索引。旧 `docs/开发文档.md` 路径不再保留重复内容。 |
 | 2026-12-19 | **产品框架部分结论（R-01，只改文档）：** 项目负责人确认教育侧重为“思维方法为主、科学原理为辅、温暖的正向情感价值贯穿”，目标人群为“青少年及以上、喜欢治愈系与解谜独立游戏的普通玩家”。已同步更新 `product/vision-and-learning.md`（v0.1.1 草案，第 2、11 节及版本记录）、`planning/backlog.md`（R-01 状态改为“进行中（部分确认）”）与根 `README.md` 的文档导航；其余开放问题仍待设计方拟默认方案后评审。未动代码。 |
-| 2026-12-25 | **C-02 第二章「镜湖回廊」规则原型交付（只改文档与独立原型，不改正式游戏）。** 新增 [第二章规则原型](product/chapter-02-mirror-lake-prototype.md) 与独立目录 [prototypes/mirror-lake/](../prototypes/mirror-lake/README.md)：规则规格、四关递进谜题（新增规则类型 1/1/1/0；m4 综合两面镜）、14 项纯逻辑可解性/边界测试、待验证假设与试玩问题清单。`planning/backlog.md` 的 C-02 状态改为“待评审（原型已交付 2026-12-25）”，并在根 `README.md` 文档导航中登记；未修改 `src/`、正式测试、构建产物或版本号。 |
+| 2026-12-25 | **C-02 第二章「镜湖回廊」规则原型交付（只改文档与独立原型，不改正式游戏）。** 新增 [第二章规则原型](product/chapter-02-mirror-lake-prototype.md) 与独立目录 [prototypes/mirror-lake/](../prototypes/mirror-lake/README.md)：规则规格、四关递进谜题（交付时口径：新增规则类型 1/1/1/0、m4 综合两面镜；同日评审修订为每关新增一个玩法变量，见下条）、14 项纯逻辑可解性/边界测试、待验证假设与试玩问题清单。`planning/backlog.md` 的 C-02 状态改为“待评审（原型已交付 2026-12-25）”，并在根 `README.md` 文档导航中登记；未修改 `src/`、正式测试、构建产物或版本号。 |
+| 2026-12-25 | **C-02 规则原型设计评审（只改文档、原型元数据与测试；不改正式游戏）。** 新增 [设计评审记录](decisions/c02-mirror-lake-review.md)：**附条件通过、可进入试玩准备**（不是 G-01）。D1 倒影采用当前镜向几何光路的实时预演；D2 错序时未轮到灯不接应、已亮灯保持；D3 四关每关新增一个玩法变量（m4 记为 two-mirror 双镜协同/第二面镜，规则类型不新增）；D4 试玩载体为纸面测试页→独立灰盒两阶段。规则规格升 v0.2，新增 `newVariable` 元数据并同步测试；`planning/backlog.md` 的 C-02 状态改为“附条件通过（可进入试玩准备）”；未修改 `src/`、正式测试、构建产物或版本号。 |

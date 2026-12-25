@@ -42,9 +42,10 @@ test('四关数据完整：顺序、初始地图与中文线索字段一致', ()
   }
 });
 
-test('规则类型标签递增：每关至多新增一个类别，m4 不新增类型但增至两面镜', () => {
+test('每关只新增一个变量：回响→镜转向→顺序→双镜协同；规则类型标签自洽', () => {
   const seen = new Set();
   const addedPerPuzzle = [];
+  const variables = [];
   for (const puzzle of PUZZLES) {
     const previous = new Set(seen);
     for (const mechanic of puzzle.mechanics) seen.add(mechanic);
@@ -56,10 +57,20 @@ test('规则类型标签递增：每关至多新增一个类别，m4 不新增�
       assert.deepEqual(added, [puzzle.newMechanic], puzzle.id + ' 的新增规则类型应与 newMechanic 一致');
     }
     addedPerPuzzle.push(added);
+    assert.equal(typeof puzzle.newVariable, 'string', puzzle.id + ' 必须声明本关新增的一个玩法变量');
+    assert.ok(puzzle.newVariable.length > 0, puzzle.id + ' 的 newVariable 不能为空');
+    variables.push(puzzle.newVariable);
   }
+  // 玩法变量口径（2026-12-25 评审结论）：每关恰好新增一个变量，四个变量互不相同。
+  assert.deepEqual(variables, ['echo', 'mirror', 'order', 'two-mirror']);
+  assert.equal(new Set(variables).size, variables.length);
+  // 规则类型标签口径：m4 不新增规则类型，但新增双镜协同变量（第二面镜）。
   assert.deepEqual(addedPerPuzzle, [['echo'], ['mirror'], ['order'], []]);
-  // 标签只核对设计自报的规则类型顺序；m4 的镜数从 1 增至 2（配置空间 2→4），
-  // 属于同一规则类型的第二实例与组合迁移，不是‘没有新难度’，认知负荷仍待试玩。
+  assert.equal(PUZZLES[3].newMechanic, null);
+  assert.equal(PUZZLES[3].newVariable, 'two-mirror');
+  assert.equal(PUZZLES[3].mechanics.includes('two-mirror'), false);
+  // 规则类型差集只核对设计自报的标签；m4 的镜数从 1 增至 2（配置空间 2→4），
+  // 在玩法变量口径下记为 two-mirror（双镜协同），不是“无新变量”；认知负荷仍待试玩。
   assert.equal(PUZZLES[0].mirrors.length, 0);
   assert.equal(PUZZLES[1].mirrors.length, 1);
   assert.equal(PUZZLES[2].mirrors.length, 1);
